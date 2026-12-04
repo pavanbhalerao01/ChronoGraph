@@ -13,7 +13,7 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 - [x] Phase 1 — Skeleton and tooling
 - [x] Phase 2 — Pure engine port
 - [x] Phase 3 — Evaluation harness
-- [ ] Phase 4 — API with live trace
+- [x] Phase 4 — API with live trace
 - [ ] Phase 5 — Frontend: Live Trace + Sources
 - [ ] Phase 6 — Frontend: Timeline, Compare, Results
 - [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM
@@ -95,36 +95,66 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 - Output of `run_all --seeds 1 2 3 4 5` (numbers copied from results/*.json produced by that run):
 
 ```
-Main (5-seed mean ± sd)
-| System | current_ceo | asof_ceo | multihop | board | hq | revenue | overall | robustness | LLM calls |
-|---|---|---|---|---|---|---|---|---|---|
-| NewestWins | 0.680 ± 0.027 | 0.926 ± 0.020 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.943 ± 0.032 | 0.962 ± 0.009 | 0.710 ± 0.004 | 0.000 | 1434 |
-| LatestDocument | 0.697 ± 0.027 | 0.945 ± 0.015 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.947 ± 0.027 | 0.963 ± 0.009 | 0.715 ± 0.002 | 0.022 | 0 |
-| UniformTrust | 0.747 ± 0.038 | 0.970 ± 0.010 | 0.918 ± 0.025 | 0.717 ± 0.053 | 0.943 ± 0.032 | 0.962 ± 0.009 | 0.924 ± 0.009 | 0.175 | 93 |
-| LearnedFromUniform | 0.890 ± 0.045 | 0.900 ± 0.025 | 0.863 ± 0.043 | 0.717 ± 0.053 | 0.943 ± 0.032 | 0.958 ± 0.005 | 0.911 ± 0.017 | 0.805 | 93 |
-| ChronoGraph | 0.963 ± 0.036 | 0.978 ± 0.011 | 0.944 ± 0.029 | 0.717 ± 0.053 | 0.960 ± 0.022 | 0.968 ± 0.008 | 0.948 ± 0.006 | 0.921 | 93 |
-
-Seed 7: {'NewestWins': '644/908 = 0.7093', 'LatestDocument': '646/908 = 0.7115', 'UniformTrust': '839/908 = 0.9240', 'LearnedFromUniform': '841/908 = 0.9262', 'ChronoGraph': '865/908 = 0.9526'}
-McNemar seed 7: {'ChronoGraph_vs_NewestWins': (221, 0, '5.93e-67'), 'ChronoGraph_vs_LatestDocument': (219, 0, '2.37e-66'), 'ChronoGraph_vs_UniformTrust': (26, 0, '2.98e-08'), 'ChronoGraph_vs_LearnedFromUniform': (28, 4, '1.93e-05')}
-
-Ablation (5-seed mean)
-| Variant | current_ceo | asof_ceo | multihop | board | hq | revenue | overall | LLM calls |
-|---|---|---|---|---|---|---|---|---|
-| full | 0.963 | 0.978 | 0.944 | 0.717 | 0.960 | 0.968 | 0.948 | 92.6 |
-| -F1 | 0.923 | 0.943 | 0.909 | 0.000 | 0.953 | 0.140 | 0.501 | 540.0 |
-| -F2 | 0.697 | 0.860 | 0.813 | 0.717 | 0.953 | 0.960 | 0.884 | 92.6 |
-| -F3 | 0.237 | 0.253 | 0.247 | 0.717 | 0.567 | 0.971 | 0.636 | 5.0 |
-| -F4 | 0.963 | 0.978 | 0.000 | 0.717 | 0.960 | 0.968 | 0.789 | 92.6 |
-
-F5: {'dirty_refreshes': 119, 'dirty_refreshes_new_edge_only': 119, 'full_refreshes': 720} time dirty 0.0068s vs full 0.0314s
-
-SPEC §13.3 check:
-  ChronoGraph: expected 0.948 got 0.9480 -> MATCH
-  NewestWins: expected 0.71 got 0.7103 -> MATCH
-  LatestDocument: expected 0.715 got 0.7152 -> MATCH
-  -F1: expected 0.501 got 0.5013 -> MATCH
-  -F2: expected 0.884 got 0.8843 -> MATCH
-  -F3: expected 0.636 got 0.6358 -> MATCH
+Main (5-seed mean ± sd)
+
+| System | current_ceo | asof_ceo | multihop | board | hq | revenue | overall | robustness | LLM calls |
+
+|---|---|---|---|---|---|---|---|---|---|
+
+| NewestWins | 0.680 ± 0.027 | 0.926 ± 0.020 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.943 ± 0.032 | 0.962 ± 0.009 | 0.710 ± 0.004 | 0.000 | 1434 |
+
+| LatestDocument | 0.697 ± 0.027 | 0.945 ± 0.015 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.947 ± 0.027 | 0.963 ± 0.009 | 0.715 ± 0.002 | 0.022 | 0 |
+
+| UniformTrust | 0.747 ± 0.038 | 0.970 ± 0.010 | 0.918 ± 0.025 | 0.717 ± 0.053 | 0.943 ± 0.032 | 0.962 ± 0.009 | 0.924 ± 0.009 | 0.175 | 93 |
+
+| LearnedFromUniform | 0.890 ± 0.045 | 0.900 ± 0.025 | 0.863 ± 0.043 | 0.717 ± 0.053 | 0.943 ± 0.032 | 0.958 ± 0.005 | 0.911 ± 0.017 | 0.805 | 93 |
+
+| ChronoGraph | 0.963 ± 0.036 | 0.978 ± 0.011 | 0.944 ± 0.029 | 0.717 ± 0.053 | 0.960 ± 0.022 | 0.968 ± 0.008 | 0.948 ± 0.006 | 0.921 | 93 |
+
+
+
+Seed 7: {'NewestWins': '644/908 = 0.7093', 'LatestDocument': '646/908 = 0.7115', 'UniformTrust': '839/908 = 0.9240', 'LearnedFromUniform': '841/908 = 0.9262', 'ChronoGraph': '865/908 = 0.9526'}
+
+McNemar seed 7: {'ChronoGraph_vs_NewestWins': (221, 0, '5.93e-67'), 'ChronoGraph_vs_LatestDocument': (219, 0, '2.37e-66'), 'ChronoGraph_vs_UniformTrust': (26, 0, '2.98e-08'), 'ChronoGraph_vs_LearnedFromUniform': (28, 4, '1.93e-05')}
+
+
+
+Ablation (5-seed mean)
+
+| Variant | current_ceo | asof_ceo | multihop | board | hq | revenue | overall | LLM calls |
+
+|---|---|---|---|---|---|---|---|---|
+
+| full | 0.963 | 0.978 | 0.944 | 0.717 | 0.960 | 0.968 | 0.948 | 92.6 |
+
+| -F1 | 0.923 | 0.943 | 0.909 | 0.000 | 0.953 | 0.140 | 0.501 | 540.0 |
+
+| -F2 | 0.697 | 0.860 | 0.813 | 0.717 | 0.953 | 0.960 | 0.884 | 92.6 |
+
+| -F3 | 0.237 | 0.253 | 0.247 | 0.717 | 0.567 | 0.971 | 0.636 | 5.0 |
+
+| -F4 | 0.963 | 0.978 | 0.000 | 0.717 | 0.960 | 0.968 | 0.789 | 92.6 |
+
+
+
+F5: {'dirty_refreshes': 119, 'dirty_refreshes_new_edge_only': 119, 'full_refreshes': 720} time dirty 0.0068s vs full 0.0314s
+
+
+
+SPEC §13.3 check:
+
+  ChronoGraph: expected 0.948 got 0.9480 -> MATCH
+
+  NewestWins: expected 0.71 got 0.7103 -> MATCH
+
+  LatestDocument: expected 0.715 got 0.7152 -> MATCH
+
+  -F1: expected 0.501 got 0.5013 -> MATCH
+
+  -F2: expected 0.884 got 0.8843 -> MATCH
+
+  -F3: expected 0.636 got 0.6358 -> MATCH
+
   -F4: expected 0.789 got 0.7893 -> MATCH
 ```
 - Also verified against the prototype's own output: attack sweep identical; learned trust per source identical.
@@ -134,3 +164,23 @@ SPEC §13.3 check:
 - Notes: UniformTrust = r fixed at 0.6; LearnedFromUniform = all priors 0.5 (not in the prototype; no expected values to
   compare). F5 reports both the spec's state-aware dirty count and the prototype's new-edge-only count (equal here: 119).
 - Known issues: none.
+
+### Phase 4 — API with live trace ✅
+- Built: routers for every SPEC §14 endpoint (+ `/workspace`, `/entities`, `/batches`, `/compare`, `/explain`,
+  `/summaries/refresh`, `/eval/jobs/{id}`), `services/workspace.py` (engine + both baselines over one claim log;
+  ablation replicas rebuilt from the log for Compare), `services/answers.py` (plan → F4 → writer → baselines, ground
+  truth from the demo story / generator), `services/broadcaster.py` (SSE, paced publish, `Last-Event-ID` resume),
+  `synth/demo_acme.py` (15 claims, 5 sources). Trace delay `TRACE_DELAY_MS` (default 150 ms; per-batch `delay_ms`).
+- Tests: **85 passed** (9 new API tests: demo flow, SSE + reconnect, attack + re-run, Compare ablations, timeline,
+  registry, summaries dirty/refresh, episodes, synthetic ground truth, eval job + results).
+- curl walkthrough (real server, outputs as returned):
+  - `curl -X POST localhost:8000/api/workspace/load-demo` → `batch_id b_1, n_claims 15, n_edges 13, llm_calls {chronograph: 1, newest_wins: 9}`
+  - `curl -X POST localhost:8000/api/questions/batch -H "Content-Type: application/json" -d '{"questions":[<4 demo questions>]}'` → `b_2`
+  - `curl -N localhost:8000/api/trace/b_2/stream` → `event: trace` frames (PLAN, F4, ANSWER, BASELINE …) then `event: done`
+  - `curl localhost:8000/api/answers/b_2` → ChronoGraph correct on all 4 (Rahul Mehta; 12 Cr; Zenith Labs; 4 board members).
+    NewestWins: Vikram Das ✗, 12 Cr ✓, Acme ✗, [Divya Nair] ✗. LatestDocument: Vikram Das ✗, 12 Cr ✓, Acme ✗, 3 of 4 members ✗.
+  - `curl -X POST localhost:8000/api/attack -d '{"source_id":"forum_1","object":"Vikram Das","valid_from":"2026-10-15"}'`
+    → trace: INGEST, F1, CORROBORATE, F2 "Belief: Rahul Mehta 0.77 — settled", forum_1 trust 0.400→0.364, forum_0 0.364→0.333.
+  - Re-run "Who is Acme's CEO now?" → ChronoGraph still Rahul Mehta (belief 0.77); both baselines say Vikram Das.
+- Known issues: in offline mode the `cypher` field shows the equivalent Neo4j query for the operation (the live store
+  runs it); free-text `POST /episodes` returns 400 offline by design.
