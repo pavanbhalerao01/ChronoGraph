@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import threading
+from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
 
@@ -26,6 +27,22 @@ from app.engine.timeutil import TimeKey, to_iso, to_key
 from app.engine.types import Cardinality, ChangeType, Claim, Edge
 
 log = logging.getLogger("chronograph.llm")
+
+
+@dataclass
+class _Message:
+    """Stand-in with graphiti's Message shape, for clients used without graphiti-core installed (tests)."""
+
+    role: str
+    content: str
+
+
+def _message_cls() -> Any:
+    try:
+        from graphiti_core.prompts.models import Message
+    except ImportError:
+        return _Message
+    return Message
 
 
 class CardinalityOut(BaseModel):
@@ -84,8 +101,7 @@ class LiveLLM:
 
     # ------------------------------------------------------------------ plumbing
     def _ask(self, prompt: str, model: type[BaseModel]) -> BaseModel:
-        from graphiti_core.prompts.models import Message
-
+        Message = _message_cls()  # noqa: N806
         msgs = [Message(role="system", content=SYSTEM), Message(role="user", content=prompt)]
         fut = asyncio.run_coroutine_threadsafe(self.client.generate_response(msgs, response_model=model), self._loop)
         return model.model_validate(fut.result(timeout=self.timeout_s))

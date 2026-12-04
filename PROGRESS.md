@@ -17,7 +17,7 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 - [x] Phase 5 — Frontend: Live Trace + Sources
 - [x] Phase 6 — Frontend: Timeline, Compare, Results
 - [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM  *(code complete and tested offline; live run blocked: no Docker/Neo4j, no LLM key)*
-- [ ] Phase 8 — Polish, docs, packaging
+- [x] Phase 8 — Polish, docs, packaging
 
 ## Phase notes
 
@@ -260,4 +260,17 @@ SPEC §13.3 check:
 - Known issues / not done: live run with a real LLM + Neo4j not executed (Docker daemon not running, no API key in `.env`).
   ChronoGraph facts in Neo4j are cleared at each server start (baselines and ablation replicas are rebuilt from the
   in-session claim log, so keeping old facts would make the comparison inconsistent); Graphiti's own graph is kept.
+
+### Phase 8 — Polish, docs, packaging ✅
+- Built: README (Windows/Docker Desktop setup, offline demo in 3 commands, live setup, reproducing results, screenshots in
+  `docs/screenshots/`), `docs/ARCHITECTURE.md` (Mermaid: components, data model, revision sequence; graphiti-core 0.32.1
+  findings; failure behaviour), `.pre-commit-config.yaml` (ruff + offline pytest via uv), `.github/workflows/ci.yml`
+  (backend ruff + pytest, frontend `npm ci && npm run build`).
+- Re-ran `run_all --seeds 1 2 3 4 5` after the Phase 7 engine refactor: all SPEC §13.3 numbers still match
+  (CG .948, NW .710, LD .715, −F1 .501, −F2 .884, −F3 .636, −F4 .789).
+- Fresh clone check (clone → README steps): found and fixed one bug: without the `live` extra LiveLLM could not build
+  messages, so 3 LiveLLM tests failed. LiveLLM now uses a local stand-in with the same shape. After the fix: 113 passed,
+  4 skipped; ruff clean; frontend build ok; demo loads and the question batch runs in Chrome with no console errors.
+- Known issues: on this machine Application Control blocks the venv that uv creates, so the README fallback
+  (`py -3.11 -m venv backend\.venv`) was needed. The live run is still pending (see Phase 7).
 
