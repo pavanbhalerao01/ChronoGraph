@@ -14,7 +14,7 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 - [x] Phase 2 — Pure engine port
 - [x] Phase 3 — Evaluation harness
 - [x] Phase 4 — API with live trace
-- [ ] Phase 5 — Frontend: Live Trace + Sources
+- [x] Phase 5 — Frontend: Live Trace + Sources
 - [ ] Phase 6 — Frontend: Timeline, Compare, Results
 - [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM
 - [ ] Phase 8 — Polish, docs, packaging
@@ -184,3 +184,22 @@ SPEC §13.3 check:
   - Re-run "Who is Acme's CEO now?" → ChronoGraph still Rahul Mehta (belief 0.77); both baselines say Vikram Das.
 - Known issues: in offline mode the `cypher` field shows the equivalent Neo4j query for the operation (the live store
   runs it); free-text `POST /episodes` returns 400 offline by design.
+
+### Phase 5 — Frontend: Live Trace + Sources ✅
+- Built: typed API client (`src/api/types.ts` mirrors backend JSON, `client.ts`), SSE hook with exponential-backoff
+  reconnect resuming after the last `seq` (backend gained `?after=` on the stream), app-state context, components
+  (TraceEvent cards per stage with Cypher collapsible, animated BeliefBar, TrustBadge with live delta flash, StateChip,
+  QuestionBatch editor, Sparkline), Live Trace page (sources + Load demo / + Add source / Inject false source, batch
+  editor, streaming trace, side-by-side answers with correct/wrong chips, batch status, LLM-cost card) and Sources page
+  (editable priors, agree/disagree, reliability history sparkline, F1 registry editor, F5 summaries with dirty flags).
+  Tabs stay mounted after first visit so a running stream survives tab switches. No placeholder data anywhere.
+- Checks: `npm run build` (tsc strict + vite) passes; backend 85 tests pass. Drove the real app in headless Chrome
+  (playwright-core + system Chrome): Load demo → trace streams (INGEST/F1/F3/F2/CORROBORATE/F5) → Run batch → 21 events,
+  ChronoGraph correct 4/4, Newest-wins wrong on CEO / multihop / board, Latest-doc wrong on CEO / multihop / board →
+  Inject false source (forum_1 says Vikram Das) → F2 settles, forum_1 0.400→0.364, forum_0 0.364→0.333 badges flash →
+  Sources tab shows histories and registry. No console errors.
+- Demo walk-through: (1) Live Trace → **Load demo**; watch F3 classify UPDATE/REFINE/CORRECTION and F2 reject the forum
+  post. (2) **Run batch** with the 4 suggested questions; click a question in *Batch status* to see the three systems side by
+  side. (3) **Inject false source** → re-run; ChronoGraph keeps Rahul Mehta, baselines switch. (4) Sources tab: priors,
+  learned trust, registry, summaries.
+- Known issues: Timeline/Compare/Results tabs are placeholders until Phase 6.

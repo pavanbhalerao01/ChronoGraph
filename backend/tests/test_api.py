@@ -86,6 +86,9 @@ def test_demo_flow_end_to_end(client):
     # reconnect: resume after a given seq
     resumed = sse_frames(client, batch_id, headers={"Last-Event-ID": str(evts[2]["seq"])})
     assert len([f for f in resumed if f.get("event") == "trace"]) == len(evts) - 3
+    with client.stream("GET", f"/api/trace/{batch_id}/stream?after={evts[-2]['seq']}") as r:
+        body = "".join(r.iter_text())
+    assert body.count("event: trace") == 1 and "event: done" in body
 
     src = {s["id"]: s for s in client.get("/api/sources").json()}
     assert src["forum_0"]["reliability"] < 0.4 < src["official_0"]["reliability"]

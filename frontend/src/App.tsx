@@ -1,30 +1,89 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { AppStateProvider, useAppState } from "./hooks/useAppState";
+import LiveTrace from "./pages/LiveTrace";
+import Sources from "./pages/Sources";
 
 const TABS = ["Live Trace", "Timeline", "Compare", "Results", "Sources"] as const;
 type Tab = (typeof TABS)[number];
 
-export default function App() {
+function Pending({ name }: { name: string }) {
+  return <div className="card text-sm text-slate-500">{name} is not built yet.</div>;
+}
+
+const PAGES: Record<Tab, () => ReactNode> = {
+  "Live Trace": () => <LiveTrace />,
+  Timeline: () => <Pending name="Timeline" />,
+  Compare: () => <Pending name="Compare" />,
+  Results: () => <Pending name="Results" />,
+  Sources: () => <Sources />,
+};
+
+function TopBar() {
+  const { health, apiError } = useAppState();
+  const ws = health?.workspace;
+  return (
+    <header className="flex items-center justify-between bg-navy px-6 py-3 text-white">
+      <div className="text-lg font-bold">ChronoGraph <span className="font-normal opacity-70">· live engine</span></div>
+      <div className="flex items-center gap-3 text-sm opacity-90" aria-live="polite">
+        {apiError ? (
+          <span className="rounded bg-red-600 px-2 py-0.5">API unreachable: {apiError}</span>
+        ) : ws ? (
+          <>
+            <span className="rounded bg-white/15 px-2 py-0.5 uppercase tracking-wide text-xs">{ws.mode}</span>
+            <span>workspace: {ws.kind === "demo" ? "Acme demo" : ws.kind}</span>
+            <span>· {ws.n_sources} sources</span>
+            <span>· {ws.n_claims} claims</span>
+            <span>· Neo4j: {health?.neo4j.replace("_", " ")}</span>
+          </>
+        ) : (
+          <span>connecting…</span>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function Shell() {
   const [tab, setTab] = useState<Tab>("Live Trace");
+  const [visited, setVisited] = useState<Set<Tab>>(new Set(["Live Trace"]));
+  const go = (t: Tab) => {
+    setTab(t);
+    setVisited((v) => new Set(v).add(t));
+  };
   return (
     <div className="min-h-screen font-sans text-slate-800">
-      <header className="bg-navy text-white px-6 py-3 flex items-center justify-between">
-        <div className="text-lg font-bold">ChronoGraph</div>
-        <div className="text-sm opacity-80">workspace</div>
-      </header>
-      <nav className="bg-white border-b border-slate-200 px-6 py-2 flex gap-2" role="tablist">
+      <TopBar />
+      <nav className="flex gap-2 border-b border-slate-200 bg-white px-6 py-2" role="tablist" aria-label="Views">
         {TABS.map((t) => (
           <button
             key={t}
             role="tab"
+            id={`tab-${t}`}
             aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-1.5 rounded-lg text-sm ${tab === t ? "bg-navy-light text-navy font-semibold" : "text-slate-600 hover:bg-slate-100"}`}
+            aria-controls={`panel-${t}`}
+            onClick={() => go(t)}
+            className={`rounded-lg px-4 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${tab === t ? "bg-navy-light font-semibold text-navy" : "text-slate-600 hover:bg-slate-100"}`}
           >
             {t}
           </button>
         ))}
       </nav>
-      <main className="p-6" />
+      <main className="p-6">
+        {/* Pages stay mounted after the first visit so a running trace keeps its state across tabs. */}
+        {TABS.filter((t) => visited.has(t)).map((t) => (
+          <section key={t} id={`panel-${t}`} role="tabpanel" aria-labelledby={`tab-${t}`} hidden={tab !== t}>
+            {PAGES[t]()}
+          </section>
+        ))}
+      </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AppStateProvider>
+      <Shell />
+    </AppStateProvider>
   );
 }
