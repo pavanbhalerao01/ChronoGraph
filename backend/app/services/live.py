@@ -80,7 +80,8 @@ class LiveService:
 
                 self.adapter = self._call(self._make_adapter(GraphitiAdapter))
                 counter = CallCounter()
-                self.llm = LiveLLM(counter.wrap(make_llm_client(self.s)), counter)
+                self.llm = LiveLLM(counter.wrap(make_llm_client(self.s)), counter,
+                                   timeout_s=float(getattr(self.s, "llm_timeout_s", 180)))
             except Exception as exc:  # noqa: BLE001
                 self.problem = f"could not start Graphiti / LLM client: {exc}"
         self.w.engine_factory = self.make_engine

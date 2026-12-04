@@ -80,6 +80,8 @@ EXTRA_SYNONYMS: dict[str, str] = {
 def canonical(raw: str) -> tuple[str, bool]:
     """Canonical relation plus whether subject and object must be swapped."""
     s = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", raw.strip().lower().replace("_", " "))).strip()
+    if s.upper().replace(" ", "_") in SEED:  # an exact canonical name is taken in canonical direction
+        return s.upper().replace(" ", "_"), False
     if s in INVERSE_PHRASES:
         return INVERSE_PHRASES[s], True
     if s in EXTRA_SYNONYMS:

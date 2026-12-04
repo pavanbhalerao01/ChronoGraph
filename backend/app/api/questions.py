@@ -1,6 +1,9 @@
 """Question batches (streamed with trace), answers, Compare table and a trace-free explain call."""
 from __future__ import annotations
 
+import asyncio
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
 
 from app.api.deps import bc, new_id, spawn, ws
@@ -9,6 +12,14 @@ from app.models.api import BatchIn, CompareIn, ExplainIn
 from app.services.answers import answer_question
 
 router = APIRouter(tags=["questions"])
+
+
+def _answer(w, q: str, t_q, flags: tuple, qid: str, batch_id: str | None) -> tuple[dict[str, Any], list[dict]]:
+    """Runs in a worker thread: in live mode planning/writing are real LLM calls that may take minutes,
+    and the event loop must keep serving SSE meanwhile. The lock keeps the shared tracer consistent."""
+    with w.lock, w.capture(batch_id, qid) as sink:
+        rec = answer_question(w, q, t_q, flags, qid)
+    return rec, [e.to_dict() for e in sink.events]
 
 
 @router.post("/questions/batch")
@@ -24,10 +35,9 @@ async def run_batch(request: Request, body: BatchIn) -> dict:
         try:
             for i, q in enumerate(body.questions, start=1):
                 qid = f"{batch_id}_q{i}"
-                with w.capture(batch_id, qid) as sink:
-                    rec = answer_question(w, q, t_q, body.flags.key(), qid)
+                rec, events = await asyncio.to_thread(_answer, w, q, t_q, body.flags.key(), qid, batch_id)
                 w.answers[batch_id].append(rec)
-                await b.publish_paced(batch_id, [e.to_dict() for e in sink.events], delay)
+                await b.publish_paced(batch_id, events, delay)
             b.finish(batch_id)
         except Exception as exc:  # noqa: BLE001 - surfaced to the client via the done frame
             b.finish(batch_id, "error", f"{type(exc).__name__}: {exc}")
@@ -52,8 +62,8 @@ async def compare(request: Request, body: CompareIn) -> dict:
     t_q = to_key(body.t_q) if body.t_q else None
     rows = []
     for i, q in enumerate(body.questions, start=1):
-        with w.capture(None):
-            rows.append(answer_question(w, q, t_q, body.flags.key(), f"cmp_{i}"))
+        rec, _ = await asyncio.to_thread(_answer, w, q, t_q, body.flags.key(), f"cmp_{i}", None)
+        rows.append(rec)
     return {"flags": body.flags.model_dump(), "rows": rows}
 
 
@@ -61,5 +71,5 @@ async def compare(request: Request, body: CompareIn) -> dict:
 async def explain(request: Request, body: ExplainIn) -> dict:
     w = ws(request)
     t_q = to_key(body.t_q) if body.t_q else None
-    with w.capture(None):
-        return answer_question(w, body.question, t_q, (True, True, True, True), "explain")
+    rec, _ = await asyncio.to_thread(_answer, w, body.question, t_q, (True, True, True, True), "explain", None)
+    return rec

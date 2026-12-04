@@ -39,7 +39,18 @@ Offline mode needs **no** API key, **no** Docker and **no** Neo4j.
 > `uv run python -m …`. If `uv sync` creates a venv that cannot start, create it with the regular Python installer
 > first: `py -3.11 -m venv backend\.venv`, then run `uv sync` again (uv reuses the existing venv).
 
-## 2. Offline demo in 3 commands
+## 2. One-command start (recommended)
+
+```powershell
+.\start.ps1              # uses CHRONO_MODE from .env; live mode also starts Neo4j in Docker
+.\start.ps1 -Offline     # offline demo: no Docker, no Neo4j, no API key
+.\start.ps1 -LiveDemo    # live mode + runs the 4-paragraph live demo once the API is up
+```
+The script finds `uv` and `npm` even when they are not on PATH, and it creates the venv on first run. It opens two
+windows (backend on :8000, frontend on :5173) and then your browser. If script execution is blocked, run
+`powershell -ExecutionPolicy Bypass -File .\start.ps1`.
+
+## 2b. Offline demo in 3 commands (manual)
 
 Open two terminals in the repository root.
 
@@ -84,7 +95,13 @@ In live mode, you paste free text (**Live Trace → + Add episode**). Graphiti e
 entities with the LLM. ChronoGraph then decides on every conflict and stores its own `FACT` edges in Neo4j. Graphiti's
 own invalidation flags stay in Neo4j for comparison.
 
-1. **Start Docker Desktop**, then run Neo4j 5.26 from the repository root:
+0. **Docker Desktop needs WSL 2.** If Docker Desktop says *"Docker Desktop is unable to start"*, run this once in an
+   **administrator** PowerShell, then reboot:
+   ```powershell
+   wsl --install
+   ```
+   After the reboot, start Docker Desktop and wait until it shows *Engine running*.
+1. **Start Docker Desktop**, then run Neo4j 5.26 from the repository root (`start.ps1` does this for you):
    ```powershell
    copy .env.example .env          # then edit .env (step 2)
    docker compose up -d neo4j      # Neo4j Browser: http://localhost:7474
@@ -95,8 +112,13 @@ own invalidation flags stay in Neo4j for comparison.
    NEO4J_PASSWORD=<choose a password of 8+ characters>   # docker compose uses it on first start
    LLM_PROVIDER=openai          # openai | gemini | anthropic | ollama
    OPENAI_API_KEY=sk-...        # or GOOGLE_API_KEY / ANTHROPIC_API_KEY
-   LLM_MODEL=                   # optional, e.g. gpt-4o-mini, gemini-2.0-flash
+   LLM_MODEL=                   # optional, e.g. gpt-4o-mini, gemini-3.5-flash-lite
    ```
+   - **Gemini:** set the model names explicitly. graphiti-core's defaults (`gemini-2.5-flash-lite`,
+     `gemini-3-flash-preview`) are not served to new keys. Settings that were tested:
+     `LLM_MODEL=gemini-3.5-flash-lite`, `LLM_SMALL_MODEL=gemini-3.5-flash-lite`, `EMBEDDING_MODEL=gemini-embedding-001`.
+     The larger `gemini-3.8-flash` also works, but during testing it often returned *503 high demand*, and its
+     retries took minutes per call.
    - **Anthropic** has no embedding API. Also set `OPENAI_API_KEY` or `GOOGLE_API_KEY`, which are used for embeddings.
    - **Ollama** (no key): set `LLM_PROVIDER=ollama`, `LLM_MODEL=llama3.1:8b`, `EMBEDDING_MODEL=nomic-embed-text` and
      `OLLAMA_BASE_URL=http://localhost:11434/v1`. Pull both models with `ollama pull …` first. Small local models often
@@ -108,6 +130,11 @@ own invalidation flags stay in Neo4j for comparison.
    ```
    The top bar shows `LIVE · Neo4j: connected · LLM: …`. If something is missing, the API still starts.
    `GET /api/health` → `live_problem` names the missing piece, and text ingest returns 503 with that reason.
+3b. **Check the LLM side without Docker (optional).** This runs Graphiti's real extraction with your key on the
+   demo paragraphs and answers the questions with an in-memory store:
+   ```powershell
+   cd backend; uv run python -m app.live_check
+   ```
 4. **Run the scripted live demo.** It posts four short news paragraphs about the fictional *Nimbus Robotics*: an
    appointment, revenue and board, a restatement, and a forum rumour. It then prints what Graphiti extracted, how
    ChronoGraph classified each fact, the LLM calls per step, and the answers of all three systems:
@@ -169,8 +196,9 @@ reference/            the prototype (ground truth for the regression test)
 
 ## 7. Known limitations
 
-- Live mode has been tested only with fakes and through its graceful-degradation paths. A full run against real
-  Neo4j and a real LLM has not been recorded in this repository yet (see PROGRESS.md, Phase 7).
+- The real-LLM side of live mode was run with Gemini (`app.live_check`): it answered 4/4 demo questions correctly,
+  while newest-wins got the CEO and the board wrong. Storing the results in Neo4j (`Neo4jStore`, Graphiti's own
+  dedup) has not been run yet because Docker was not available. `tests/test_neo4j_store.py` covers it once Neo4j is up.
 - Offline mode understands the question templates of SPEC §7.3 (current/as-of CEO, "before joining", board, HQ,
   revenue for a year). Other wording returns "unsupported question in offline mode".
 - The F3 fallback gap uses the prototype's `+5000` on `yyyymmdd` keys, which in practice means "starts in a later

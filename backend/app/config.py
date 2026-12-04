@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434/v1"
     llm_model: str = ""
     embedding_model: str = ""
+    llm_small_model: str = ""  # Graphiti's "small" model + reranker; defaults to LLM_MODEL
+    llm_timeout_s: float = 180.0  # per ChronoGraph LLM call before falling back to the offline rule
     graphiti_telemetry_enabled: bool = False
     theta_hi: float = 0.7
     theta_lo: float = 0.3

@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import threading
+import time
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
@@ -89,12 +90,14 @@ A bare year means July 1 of that year. If the question is not about these relati
 
 
 class LiveLLM:
-    def __init__(self, client: Any, counter: Any | None = None, timeout_s: float = 90.0) -> None:
+    def __init__(self, client: Any, counter: Any | None = None, timeout_s: float = 90.0,
+                 retry_waits: tuple[float, ...] = (5.0, 15.0, 30.0)) -> None:
         self.client = client
         self.counter = counter
         self.timeout_s = timeout_s
         self.name = f"live:{type(client).__name__}"
         self.fallbacks = 0
+        self.retry_waits = retry_waits
         self._offline = OfflineLLM()
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, name="live-llm", daemon=True).start()
@@ -103,8 +106,22 @@ class LiveLLM:
     def _ask(self, prompt: str, model: type[BaseModel]) -> BaseModel:
         Message = _message_cls()  # noqa: N806
         msgs = [Message(role="system", content=SYSTEM), Message(role="user", content=prompt)]
-        fut = asyncio.run_coroutine_threadsafe(self.client.generate_response(msgs, response_model=model), self._loop)
-        return model.model_validate(fut.result(timeout=self.timeout_s))
+        deadline = time.monotonic() + self.timeout_s
+        for attempt in range(len(self.retry_waits) + 1):
+            fut = asyncio.run_coroutine_threadsafe(self.client.generate_response(msgs, response_model=model),
+                                                   self._loop)
+            try:
+                return model.model_validate(fut.result(timeout=max(1.0, deadline - time.monotonic())))
+            except Exception as exc:  # noqa: BLE001
+                fut.cancel()
+                # free-tier keys hit per-minute limits and busy models answer 503: wait and retry within the budget
+                transient = _is_transient(exc)
+                wait = self.retry_waits[attempt] if attempt < len(self.retry_waits) else None
+                if not transient or wait is None or time.monotonic() + wait >= deadline:
+                    raise
+                log.info("LiveLLM transient error (%s), retrying in %.0fs", exc, wait)
+                time.sleep(wait)
+        raise RuntimeError("unreachable")
 
     def _fallback(self, op: str, exc: Exception) -> None:
         self.fallbacks += 1
@@ -184,6 +201,12 @@ class LiveLLM:
 
     def close(self) -> None:
         self._loop.call_soon_threadsafe(self._loop.stop)
+
+
+def _is_transient(exc: Exception) -> bool:
+    text = f"{type(exc).__name__} {exc}".lower()
+    return any(k in text for k in ("rate limit", "ratelimit", "429", "503", "unavailable", "high demand", "overloaded",
+                                   "resource_exhausted", "quota"))
 
 
 def _edge(e: Edge) -> dict[str, Any]:

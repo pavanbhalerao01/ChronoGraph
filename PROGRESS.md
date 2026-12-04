@@ -16,7 +16,7 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 - [x] Phase 4 — API with live trace
 - [x] Phase 5 — Frontend: Live Trace + Sources
 - [x] Phase 6 — Frontend: Timeline, Compare, Results
-- [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM  *(code complete and tested offline; live run blocked: no Docker/Neo4j, no LLM key)*
+- [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM  *(code complete; real-LLM pipeline verified with Gemini; Neo4j run pending Docker/WSL)*
 - [x] Phase 8 — Polish, docs, packaging
 
 ## Phase notes
@@ -273,4 +273,25 @@ SPEC §13.3 check:
   4 skipped; ruff clean; frontend build ok; demo loads and the question batch runs in Chrome with no console errors.
 - Known issues: on this machine Application Control blocks the venv that uv creates, so the README fallback
   (`py -3.11 -m venv backend\.venv`) was needed. The live run is still pending (see Phase 7).
+
+### Phase 7: real-LLM verification with Gemini (key in git-ignored `.env`)
+- `app/live_check.py` runs graphiti-core's real `extract_nodes`/`extract_edges` with Gemini on the 4 Nimbus paragraphs,
+  then the ChronoGraph adapter, an in-memory engine with LiveLLM, and the answers. Result, run twice: 4/4 correct
+  (CEO Meera Iyer: the forum rumour lost the F2 dispute at belief 0.79; FY2024 revenue 36 Cr via an F3 correction;
+  before joining: Orion Systems; board: Anil Kapoor + Sara Thomas). Newest-wins answered Daniel Roy and Sara Thomas
+  only. 8 Graphiti LLM calls + 1 ChronoGraph F3 call, 0 fallbacks, about 2–4 s per paragraph with `gemini-3.5-flash-lite`.
+- Bugs this run found and fixed:
+  - `canonical("CEO_OF")` flipped edges that were already in canonical direction.
+  - Edge direction is now read from the fact text ("CEO of X", "X's board").
+  - Cue words now come only from sentences that mention both endpoints.
+  - A revenue text pattern supplements Graphiti, which does not treat amounts as entities.
+  - LiveLLM retries rate-limit and 503 errors with backoff.
+  - Graphiti's retired Gemini default models are replaced with explicit `LLM_MODEL`, `LLM_SMALL_MODEL` and
+    `EMBEDDING_MODEL` settings.
+  - The question endpoints run in worker threads, so slow LLM calls don't block SSE.
+  - Tests are pinned to offline mode, whatever `.env` says.
+- Added `start.ps1`, a one-command launcher. It was tested in `-Offline` mode: the API and frontend came up.
+- Tests: 118 passed, 4 skipped (Neo4j). The prototype regression numbers are unchanged.
+- Still pending: the Neo4j-backed run. Docker Desktop is installed but cannot start because WSL is not installed.
+  Fix: run `wsl --install` as administrator, reboot, then `.\start.ps1 -LiveDemo`.
 

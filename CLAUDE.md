@@ -40,6 +40,7 @@ comparison with two baselines (Graphiti-style newest-wins, latest-document vecto
 - Fonts/colours: see SPEC §9.6.
 
 ## Commands (keep these working; update this section if they change)
+- `.\start.ps1` (or `-Offline` / `-LiveDemo`): one-command launcher (Neo4j if live, backend, frontend, browser)
 - `docker compose up -d neo4j` — start Neo4j (browser on http://localhost:7474)
 - `cd backend && uv sync && uv run python -m uvicorn app.main:app --reload --port 8000`
 - `cd backend && uv run python -m pytest -q`

@@ -15,7 +15,7 @@ from app.engine.registry import canonical
 from app.engine.revision import ChronoEngine, EngineConfig
 from app.engine.timeutil import to_key
 from app.engine.types import Cardinality, ChangeType, Cue, EdgeState
-from app.graph.graphiti_adapter import CallCounter, edges_to_claims
+from app.graph.graphiti_adapter import CallCounter, cue_for, edges_to_claims, orient, revenue_claims
 from app.graph.llm_live import LiveLLM
 from app.services.live import LiveService, provider_problem
 from app.services.workspace import Workspace
@@ -47,7 +47,9 @@ REF = datetime(2025, 9, 15, 12, tzinfo=UTC)
 
 # ---------------------------------------------------------------- relation direction + cue lexicon
 @pytest.mark.parametrize("raw,expected", [
-    ("IS_CEO_OF", ("CEO_OF", True)), ("CEO_OF", ("CEO_OF", True)), ("HAS_CEO", ("CEO_OF", False)),
+    # an exact canonical name is taken in canonical direction (observed with real Gemini extraction)
+    ("IS_CEO_OF", ("CEO_OF", True)), ("CEO_OF", ("CEO_OF", False)), ("BOARD_MEMBER", ("BOARD_MEMBER", False)),
+    ("HAS_CEO", ("CEO_OF", False)),
     ("WORKS_AT", ("EMPLOYED_BY", False)), ("PREVIOUSLY_WORKED_AT", ("EMPLOYED_BY", False)),
     ("BOARD_MEMBER_OF", ("BOARD_MEMBER", True)), ("HEADQUARTERED_IN", ("HQ_IN", False)),
     ("HAS_REVENUE", ("REVENUE", False)), ("ACQUIRED_BY", ("ACQUIRED_BY", False)),
@@ -271,3 +273,54 @@ def test_workspace_engine_factory_is_used_on_reset():
     w.engine_factory = factory
     w.load_demo()
     assert len(made) == 1 and w.info()["n_claims"] == 15
+
+
+# ---------------------------------------------------------------- fixes found with real Gemini extraction
+def test_orient_reads_company_from_fact_text():
+    fact = "Nimbus Robotics appointed Meera Iyer as chief executive officer"
+    assert orient("CEO_OF", "Nimbus Robotics", "Meera Iyer", fact) == ("Nimbus Robotics", "Meera Iyer", False)
+    fact = "Meera Iyer serves as the chief executive officer of Nimbus Robotics"
+    assert orient("CEO_OF", "Meera Iyer", "Nimbus Robotics", fact) == ("Nimbus Robotics", "Meera Iyer", True)
+    assert orient("BOARD_MEMBER", "Anil Kapoor", "Nimbus Robotics", "Anil Kapoor sits on Nimbus Robotics's board")[2]
+    assert orient("EMPLOYED_BY", "Meera Iyer", "Orion Systems", "x")[:2] == ("Meera Iyer", "Orion Systems")
+
+
+def test_cue_only_from_sentences_about_the_fact():
+    text = ("Nimbus Robotics has appointed Meera Iyer as CEO. Before joining, Iyer worked at Orion Systems. "
+            "Nimbus Robotics is headquartered in Bengaluru.")
+    assert cue_for("Nimbus Robotics is headquartered in Bengaluru", text, "Nimbus Robotics", "Bengaluru") == Cue.NONE
+    assert cue_for("Meera Iyer is CEO of Nimbus Robotics", text, "Nimbus Robotics", "Meera Iyer") == Cue.UPDATE
+
+
+def test_revenue_pattern_fills_what_graphiti_misses():
+    from datetime import date
+    text = ("Correction: Nimbus Robotics has restated its fiscal year 2024 revenue to 36 Cr after an audit "
+            "found that one contract had been booked twice.")
+    got = revenue_claims(text, ["Nimbus Robotics"], source_id="official_0", ref=date(2025, 10, 5), episode_id="ep3",
+                         have=set())
+    assert len(got) == 1
+    c = got[0][1]
+    assert (c.s, c.p, c.o, c.period, c.cue, c.valid_from) == ("Nimbus Robotics", "REVENUE", "36 Cr", 2024,
+                                                              Cue.CORRECTION, 20241231)
+    assert revenue_claims(text, ["Nimbus Robotics"], source_id="x", ref=date(2025, 10, 5), episode_id="e",
+                          have={("Nimbus Robotics", 2024)}) == []
+
+
+def test_live_llm_retries_transient_errors(live_llm):
+    class Flaky:
+        def __init__(self):
+            self.n = 0
+
+        async def generate_response(self, messages, response_model=None, **kw):
+            self.n += 1
+            if self.n < 3:
+                raise RuntimeError("Rate limit exceeded. Please try again later.")
+            return {"cardinality": "multi"}
+
+    cl = Flaky()
+    llm = LiveLLM(cl, None, timeout_s=10, retry_waits=(0.01, 0.01, 0.01))
+    try:
+        assert llm.classify_cardinality("ADVISOR", False, []) == Cardinality.MULTI
+        assert cl.n == 3 and llm.fallbacks == 0
+    finally:
+        llm.close()

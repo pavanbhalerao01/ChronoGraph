@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
+
+# The suite is the offline suite (CLAUDE.md rule 2): a developer's .env with CHRONO_MODE=live must not
+# change what the API tests see. Environment variables take precedence over .env in pydantic-settings.
+os.environ["CHRONO_MODE"] = "offline"
 
 import pytest
 

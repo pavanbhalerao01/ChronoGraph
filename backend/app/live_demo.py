@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--api", default="http://localhost:8000")
     a = ap.parse_args(argv)
-    c = httpx.Client(base_url=a.api, timeout=600)
+    c = httpx.Client(base_url=a.api, timeout=None)  # live LLM calls can be slow; never cut a request
     h = c.get("/api/health").json()
     print(f"mode={h['mode']} neo4j={h['neo4j']} llm={h.get('llm')}")
     if h["mode"] != "live" or h.get("live_problem"):
