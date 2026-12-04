@@ -59,6 +59,34 @@ SYNONYMS: dict[str, str] = {
 }
 
 
+# Phrases whose grammatical subject is the *person* while the canonical relation is keyed on the
+# company: "Rahul is CEO of Acme" -> (Acme, CEO_OF, Rahul). Used for LLM-extracted triples.
+INVERSE_PHRASES: dict[str, str] = {
+    "ceo of": "CEO_OF", "is ceo of": "CEO_OF", "chief executive of": "CEO_OF", "chief executive officer of": "CEO_OF",
+    "serves as ceo of": "CEO_OF", "appointed ceo of": "CEO_OF", "became ceo of": "CEO_OF", "named ceo of": "CEO_OF",
+    "leads": "CEO_OF", "board member of": "BOARD_MEMBER", "sits on board of": "BOARD_MEMBER",
+    "on board of": "BOARD_MEMBER", "director of": "BOARD_MEMBER", "joined board of": "BOARD_MEMBER",
+    "member of board of": "BOARD_MEMBER",
+}
+EXTRA_SYNONYMS: dict[str, str] = {
+    "has ceo": "CEO_OF", "is led by": "CEO_OF", "is headquartered in": "HQ_IN", "headquartered at": "HQ_IN",
+    "moved headquarters to": "HQ_IN", "relocated to": "HQ_IN", "has board member": "BOARD_MEMBER",
+    "has revenue": "REVENUE", "reported revenue": "REVENUE", "revenue was": "REVENUE", "has revenue of": "REVENUE",
+    "previously worked at": "EMPLOYED_BY", "formerly worked at": "EMPLOYED_BY", "worked at before": "EMPLOYED_BY",
+    "joined": "EMPLOYED_BY", "employee of": "EMPLOYED_BY",
+}
+
+
+def canonical(raw: str) -> tuple[str, bool]:
+    """Canonical relation plus whether subject and object must be swapped."""
+    s = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", raw.strip().lower().replace("_", " "))).strip()
+    if s in INVERSE_PHRASES:
+        return INVERSE_PHRASES[s], True
+    if s in EXTRA_SYNONYMS:
+        return EXTRA_SYNONYMS[s], False
+    return normalise(raw), False
+
+
 def normalise(raw: str) -> str:
     """Lowercase, strip punctuation, map synonyms, then UPPER_SNAKE."""
     s = re.sub(r"[^\w\s]", " ", raw.strip().lower().replace("_", " "))

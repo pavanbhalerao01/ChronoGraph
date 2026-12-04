@@ -23,6 +23,8 @@ export interface Health {
   mode: string;
   neo4j: string;
   llm_provider: string;
+  llm?: string;
+  live_problem?: string | null;
   version: string;
   workspace: WorkspaceInfo;
 }

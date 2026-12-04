@@ -16,7 +16,7 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 - [x] Phase 4 — API with live trace
 - [x] Phase 5 — Frontend: Live Trace + Sources
 - [x] Phase 6 — Frontend: Timeline, Compare, Results
-- [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM
+- [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM  *(code complete and tested offline; live run blocked: no Docker/Neo4j, no LLM key)*
 - [ ] Phase 8 — Polish, docs, packaging
 
 ## Phase notes
@@ -220,3 +220,44 @@ SPEC §13.3 check:
 - Checks: `npm run build` OK (vendor chunks split; one >500 kB recharts chunk warning remains, harmless). Drove all
   three tabs in headless Chrome, no console errors; screenshots reviewed.
 - Known issues: light theme only; timeline SVG is fixed 860 px wide (scrolls on small screens).
+
+### Phase 7 — step 1: installed graphiti-core API (inspected from site-packages, not guessed)
+- Versions installed by `uv sync --extra live`: **graphiti-core 0.32.1** (with `[anthropic,google-genai]` extras), **neo4j driver 6.4.1**.
+- `Graphiti(uri, user, password, llm_client=None, embedder=None, cross_encoder=None, store_raw_episode_content=True,
+  graph_driver=None, max_coroutines=None, …)`; `await graphiti.build_indices_and_constraints(delete_existing=False)`.
+- `await graphiti.add_episode(name, episode_body, source_description, reference_time: datetime, source=EpisodeType.message,
+  group_id=None, uuid=None, update_communities=False, entity_types=None, excluded_entity_types=None,
+  previous_episode_uuids=None, edge_types=None, edge_type_map=None, custom_extraction_instructions=None, saga=None, …)
+  -> AddEpisodeResults` with fields `episode, episodic_edges, nodes: list[EntityNode], edges: list[EntityEdge], communities, community_edges`.
+- `EntityEdge`: `uuid, group_id, source_node_uuid, target_node_uuid, created_at, name, fact, fact_embedding, episodes,
+  expired_at, valid_at, invalid_at, reference_time, attributes`. `EntityNode`: `uuid, name, group_id, labels, created_at,
+  name_embedding, summary, attributes`. `EpisodeType`: message | json | text | fact_triple.
+- LLM clients (all take `LLMConfig(api_key, model, base_url, temperature=1, max_tokens=16384, small_model)`):
+  `OpenAIClient(config)`, `GeminiClient(config)`, `AnthropicClient(config)`, `OpenAIGenericClient(config)` (OpenAI-compatible
+  servers such as Ollama). All expose `async generate_response(messages: list[Message(role, content)], response_model=<pydantic>, …) -> dict`.
+- Embedders: `OpenAIEmbedder(OpenAIEmbedderConfig(embedding_model, api_key, base_url, embedding_dim))`,
+  `GeminiEmbedder(GeminiEmbedderConfig(embedding_model, api_key))`. Rerankers: `OpenAIRerankerClient(config)`,
+  `GeminiRerankerClient(config)`. Anthropic has no embedder → needs an OpenAI or Gemini key for embeddings.
+- Telemetry env var: `GRAPHITI_TELEMETRY_ENABLED` (default true; we set false).
+- Plan used: `add_episode` into a dedicated `group_id`; read `result.edges` + `result.nodes`; convert each edge to a `Claim`
+  (normalise relation incl. direction, valid_at → valid_from, cue lexicon on fact + episode text, confidence from hedge words);
+  ChronoGraph then ingests the claims into its own `FACT` edges. Graphiti's own invalidation is ignored for answering.
+  `custom_extraction_instructions` is used to steer relation names toward the canonical set (no custom edge-type hooks needed).
+
+### Phase 7 — steps 2–5 (code complete; live run NOT executed yet)
+- Built: `graph/cypher/schema.cypher`; `graph/neo4j_store.py` (Store protocol on Neo4j: one write transaction per key with an
+  identity map so the engine's in-place mutation and `e is new` semantics hold; FACT edges keyed by `key_json`; reuses
+  Graphiti's `:Entity` nodes by name, creates `:ChronoEntity` otherwise; sources + `:CardinalityRule` persisted);
+  `engine/cues.py` (SPEC §10.4 lexicon + hedge confidence, pure); `registry.canonical()` (relation + direction flip for
+  "X is CEO of Y" phrasing); `graph/graphiti_adapter.py` (add_episode → EntityEdges → Claims, provider factories for
+  openai/gemini/anthropic/ollama, LLM-call counter); `graph/llm_live.py` (LiveLLM: structured Pydantic outputs, offline-rule
+  fallbacks marked `decided_by="fallback"`, low-trust sources can never be "updated" by the model); `services/live.py`
+  (start-up never crashes; problems reported by /api/health and 503 on text ingest); `app/live_demo.py` (4 paragraphs about
+  fictional "Nimbus Robotics"); UI "+ Add episode" (text in live mode, one structured claim offline); reset keeps the mode.
+- Tests: 113 passed, 4 skipped (the 4 Neo4j integration tests skip: Neo4j not reachable). Regression numbers unchanged.
+  New: `tests/test_live_adapter.py` (28: conversion, cues, direction, LiveLLM with a fake client incl. fallbacks, start-up
+  without Neo4j), `tests/test_neo4j_store.py` (4, incl. "demo story on Neo4j == in-memory").
+- Known issues / not done: live run with a real LLM + Neo4j not executed (Docker daemon not running, no API key in `.env`).
+  ChronoGraph facts in Neo4j are cleared at each server start (baselines and ablation replicas are rebuilt from the
+  in-session claim log, so keeping old facts would make the comparison inconsistent); Graphiti's own graph is kept.
+

@@ -1,6 +1,9 @@
 """FastAPI app factory: CORS, routers, uniform error format."""
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,8 +19,24 @@ from app.services.workspace import Workspace
 from app.version import __version__
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Live mode connects to Neo4j / Graphiti / the LLM at start-up; offline mode needs nothing."""
+    s = get_settings()
+    live = None
+    if s.chrono_mode == "live":
+        from app.services.live import LiveService
+
+        live = LiveService(s, app.state.workspace)
+        live.start()
+        app.state.live = live
+    yield
+    if live is not None:
+        live.close()
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="ChronoGraph", version=__version__)
+    app = FastAPI(title="ChronoGraph", version=__version__, lifespan=lifespan)
     s = get_settings()
     # The only app-level mutable state (CLAUDE.md conventions).
     app.state.workspace = Workspace(s.theta_hi, s.theta_lo, s.prior_k, s.trace_delay_ms, s.chrono_mode)

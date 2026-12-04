@@ -28,7 +28,7 @@ async function req<T>(path: string, init?: RequestInit & { json?: unknown }): Pr
 export const api = {
   health: () => req<Health>("/health"),
   workspace: () => req<WorkspaceInfo>("/workspace"),
-  reset: () => req<OpResult>("/workspace/reset", { method: "POST", json: { mode: "offline" } }),
+  reset: () => req<OpResult>("/workspace/reset", { method: "POST", json: {} }),
   loadDemo: () => req<OpResult>("/workspace/load-demo", { method: "POST" }),
   loadSynthetic: (seed: number) => req<OpResult>("/workspace/load-synthetic", { method: "POST", json: { seed } }),
   entities: () => req<EntityOut[]>("/entities"),
@@ -37,6 +37,10 @@ export const api = {
   addSource: (s: { id: string; type: string; prior?: number; name?: string }) =>
     req<SourceOut>("/sources", { method: "POST", json: s }),
   patchSource: (id: string, prior: number) => req<SourceOut>(`/sources/${encodeURIComponent(id)}`, { method: "PATCH", json: { prior } }),
+  episodeText: (source_id: string, text: string, reference_time: string) =>
+    req<OpResult>("/episodes", { method: "POST", json: { source_id, text, reference_time } }),
+  episodeClaim: (source_id: string, c: { s: string; p: string; o: string; valid_from: string; cue: string; period?: number | null }) =>
+    req<OpResult>("/episodes", { method: "POST", json: { source_id, claims: [c] } }),
   attack: (a: { source_id: string; subject: string; relation: string; object: string; valid_from: string }) =>
     req<OpResult>("/attack", { method: "POST", json: a }),
 

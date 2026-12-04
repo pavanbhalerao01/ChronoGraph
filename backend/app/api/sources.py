@@ -37,6 +37,7 @@ async def patch_source(request: Request, source_id: str, body: SourcePatch) -> d
     if src is None:
         raise HTTPException(404, f"unknown source {source_id}")
     src.prior = body.prior
+    w.engine.store.put_source(src)  # persistent stores need the write; in-memory it is a no-op re-put
     w.version += 1  # ablation replicas must pick up the new prior
     w._record_trust()
     return w.source_out(src)

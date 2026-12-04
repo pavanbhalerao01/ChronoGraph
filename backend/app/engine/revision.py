@@ -66,7 +66,8 @@ class ChronoEngine(QueryMixin):
         self.registry = RelationRegistry(seeded=self.cfg.seeded_registry)
         self.summaries = SummaryManager()
         self.llm_calls = 0
-        self.tx = 0
+        # transaction-time counter continues from what a persistent store already holds
+        self.tx = int(getattr(self.store, "max_created", lambda: 0)())
         self.f3_events: list[str] = []
         # (generator kind, F3 type) — evaluation metadata only; rules never read claim.kind/truth
         self.f3_log: list[tuple[str | None, str]] = []
@@ -152,6 +153,13 @@ class ChronoEngine(QueryMixin):
                              claim=self._claim_dict(c), detail={"cue": str(c.cue)}, cypher=CYPHER_READ_KEY)
         kind = self.cardinality(c)
         key = self.key_of(c, kind)
+        # One transaction per key (SPEC §10.2): read the key's edges, decide in Python, write them all back
+        # (beliefs can change without a state change, so every edge of the key is written).
+        with self.store.transaction():
+            self._ingest_key(c, kind, key, tr)
+            self.store.update_edges(self.store.get_edges(key))
+
+    def _ingest_key(self, c: Claim, kind: Cardinality, key: tuple, tr: bool) -> None:
         lst = self.store.get_edges(key)
         if tr:
             self.tracer.emit("F1", f"{c.p} is {kind} → key {' / '.join(str(k) for k in key)}"
@@ -159,41 +167,40 @@ class ChronoEngine(QueryMixin):
                              detail={"relation": c.p, "cardinality": str(kind), "key": list(key),
                                      "f1": self.cfg.f1, "existing": [self._edge_brief(e) for e in lst]},
                              edge_ids=[e.id for e in lst], decided_by="registry")
-        with self.store.transaction():
-            for e in lst:  # corroboration
-                if e.o == c.o and (kind != Cardinality.FUNCTIONAL or e.valid_from == c.valid_from
-                                   or c.cue == "none"):
-                    e.sources[c.source] = c.confidence
-                    if c.episode_id:
-                        e.episode_ids.append(c.episode_id)
-                    self.store.update_edges([e])
-                    if tr:
-                        self.tracer.emit("CORROBORATE", f"{c.source} corroborates {e.o} ({e.id})",
-                                         detail={"edge": self._edge_brief(e)}, edge_ids=[e.id],
-                                         claim=self._claim_dict(c), decided_by="rule:same_object",
-                                         cypher=CYPHER_UPDATE_EDGES)
-                    self._settle(key, lst, reason="corroboration")
-                    return
-            self.tx += 1
-            new = Edge(f"e_{self.tx}", c.s, c.p, c.o, c.valid_from, c.period, sources={c.source: c.confidence},
-                       created=self.tx, episode_ids=[c.episode_id] if c.episode_id else [])
-            self.store.put_edge(new, key)
-            lst = self.store.get_edges(key)
-            self.dirty.add(c.s)
-            self.summaries.mark(new)
-            if tr:
-                self.tracer.emit("INGEST", f"New edge {new.id}: {c.s} {c.p} {c.o}",
-                                 detail={"edge": self._edge_brief(new)}, edge_ids=[new.id],
-                                 states_after={new.id: str(new.state)}, cypher=CYPHER_WRITE_EDGE)
-            if kind == Cardinality.MULTI:
+        for e in lst:  # corroboration
+            if e.o == c.o and (kind != Cardinality.FUNCTIONAL or e.valid_from == c.valid_from
+                               or c.cue == "none"):
+                e.sources[c.source] = c.confidence
+                if c.episode_id:
+                    e.episode_ids.append(c.episode_id)
+                self.store.update_edges([e])
                 if tr:
-                    self.tracer.emit("F1", f"{c.p} is multi-valued: {c.o} added, nothing closed",
-                                     detail={"cardinality": "multi"}, edge_ids=[new.id], decided_by="registry")
+                    self.tracer.emit("CORROBORATE", f"{c.source} corroborates {e.o} ({e.id})",
+                                     detail={"edge": self._edge_brief(e)}, edge_ids=[e.id],
+                                     claim=self._claim_dict(c), decided_by="rule:same_object",
+                                     cypher=CYPHER_UPDATE_EDGES)
+                self._settle(key, lst, reason="corroboration")
                 return
-            live = [e for e in lst if e is not new and e.state in LIVE_STATES]
-            if not live:
-                return
-            self._revise(c, new, live, lst, key, kind)
+        self.tx += 1
+        new = Edge(f"e_{self.tx}", c.s, c.p, c.o, c.valid_from, c.period, sources={c.source: c.confidence},
+                   created=self.tx, episode_ids=[c.episode_id] if c.episode_id else [])
+        self.store.put_edge(new, key)
+        lst = self.store.get_edges(key)
+        self.dirty.add(c.s)
+        self.summaries.mark(new)
+        if tr:
+            self.tracer.emit("INGEST", f"New edge {new.id}: {c.s} {c.p} {c.o}",
+                             detail={"edge": self._edge_brief(new)}, edge_ids=[new.id],
+                             states_after={new.id: str(new.state)}, cypher=CYPHER_WRITE_EDGE)
+        if kind == Cardinality.MULTI:
+            if tr:
+                self.tracer.emit("F1", f"{c.p} is multi-valued: {c.o} added, nothing closed",
+                                 detail={"cardinality": "multi"}, edge_ids=[new.id], decided_by="registry")
+            return
+        live = [e for e in lst if e is not new and e.state in LIVE_STATES]
+        if not live:
+            return
+        self._revise(c, new, live, lst, key, kind)
 
     def _revise(self, c: Claim, new: Edge, live: list[Edge], lst: list[Edge], key: tuple,
                 kind: Cardinality) -> None:

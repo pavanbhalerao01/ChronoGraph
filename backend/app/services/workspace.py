@@ -6,7 +6,8 @@ is kept so engines with ablation flags can be rebuilt on demand for the Compare 
 from __future__ import annotations
 
 import itertools
-from collections.abc import Iterator
+import threading
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date
 from typing import Any
@@ -34,6 +35,10 @@ class Workspace:
         self.delay_ms = delay_ms
         self.mode = mode
         self.answers: dict[str, list[dict[str, Any]]] = {}
+        # Live mode swaps in an engine backed by Neo4j + a real LLM (services/live.py).
+        self.engine_factory: Callable[[EngineConfig, Tracer], ChronoEngine] | None = None
+        # live text ingest runs in a worker thread; the engine and the tracer are not re-entrant
+        self.lock = threading.RLock()
         self.reset()
 
     # ------------------------------------------------------------------ lifecycle
@@ -41,7 +46,9 @@ class Workspace:
         if mode:
             self.mode = mode
         self.tracer = Tracer()
-        self.engine = ChronoEngine(EngineConfig(**self.base_cfg), tracer=self.tracer)
+        cfg = EngineConfig(**self.base_cfg)
+        make = self.engine_factory or (lambda c, t: ChronoEngine(c, tracer=t))
+        self.engine = make(cfg, self.tracer)
         self.nw = NewestWins()
         self.ld = LatestDocument()
         self.claim_log: list[Claim] = []
@@ -96,10 +103,19 @@ class Workspace:
             self.tracer.context(None, None)
 
     # ------------------------------------------------------------------ ingest
-    def ingest(self, claims: list[Claim], batch_id: str | None = None, trace: bool = True) -> list[dict]:
+    def ingest(self, claims: list[Claim], batch_id: str | None = None, trace: bool = True,
+               preamble: list[tuple[str, str, dict[str, Any]]] | None = None) -> list[dict]:
+        """``preamble`` = extra (stage, title, detail) events emitted first, e.g. Graphiti's extraction."""
+        with self.lock:
+            return self._ingest(claims, batch_id, trace, preamble)
+
+    def _ingest(self, claims: list[Claim], batch_id: str | None, trace: bool,
+                preamble: list[tuple[str, str, dict[str, Any]]] | None) -> list[dict]:
         events: list[dict] = []
         if trace:
             with self.capture(batch_id) as sink:
+                for stage, title, detail in preamble or []:
+                    self.tracer.emit(stage, title, detail=detail)
                 for c in claims:
                     self._ingest_one(c)
             events = [e.to_dict() for e in sink.events]

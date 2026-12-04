@@ -14,7 +14,7 @@ dependencies = [
 [project.optional-dependencies]
 live = [
     "neo4j>=5.26",
-    "graphiti-core>=0.11",
+    "graphiti-core[anthropic,google-genai]>=0.32",
 ]
 
 [dependency-groups]

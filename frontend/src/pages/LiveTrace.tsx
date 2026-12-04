@@ -80,6 +80,69 @@ function InjectFalse({ onBatch, defaultSubject }: { onBatch: (b: ActiveBatch) =>
   );
 }
 
+/** New evidence: free text (live mode: Graphiti + LLM extract the facts) or one structured claim (offline). */
+function AddEpisode({ onBatch, live, sourceIds }: { onBatch: (b: ActiveBatch) => void; live: boolean; sourceIds: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [src, setSrc] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [text, setText] = useState("");
+  const [c, setC] = useState({ s: "Acme", p: "HQ_IN", o: "Tech Park, Pune", valid_from: "2026-01-01", cue: "none" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const source = src || sourceIds[0] || "news_0";
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = live ? await api.episodeText(source, text, date) : await api.episodeClaim(source, c);
+      setErr(null);
+      setOpen(false);
+      if (r.batch_id) onBatch({ id: r.batch_id, kind: "ingest", label: live ? `Episode from ${source} (${date})` : `${source}: ${c.s} ${c.p} ${c.o}` });
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : String(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <button className="btn-ghost" onClick={() => setOpen(!open)} aria-expanded={open}>+ Add episode</button>
+      {open && (
+        <form className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-2" onSubmit={submit}>
+          <label className="text-[11px] text-slate-600">source
+            <select className="input w-full" value={source} onChange={(e) => setSrc(e.target.value)}>
+              {(sourceIds.length ? sourceIds : [source]).map((id) => <option key={id}>{id}</option>)}
+            </select>
+          </label>
+          {live ? (
+            <>
+              <label className="text-[11px] text-slate-600">document date
+                <input type="date" className="input w-full" value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+              <label className="col-span-2 text-[11px] text-slate-600">text (Graphiti extracts the facts with the LLM)
+                <textarea className="input h-24 w-full" value={text} onChange={(e) => setText(e.target.value)} placeholder="Acme appointed Priya Nair as CEO on 1 March 2026." />
+              </label>
+            </>
+          ) : (
+            (Object.keys(c) as (keyof typeof c)[]).map((k) => (
+              <label key={k} className="text-[11px] text-slate-600">{k}
+                {k === "cue" ? (
+                  <select className="input w-full" value={c.cue} onChange={(e) => setC({ ...c, cue: e.target.value })}>
+                    {["none", "update", "correction", "refine"].map((x) => <option key={x}>{x}</option>)}
+                  </select>
+                ) : <input className="input w-full" value={c[k]} onChange={(e) => setC({ ...c, [k]: e.target.value })} />}
+              </label>
+            ))
+          )}
+          <button className="btn-primary col-span-2" type="submit" disabled={busy || (live && !text.trim())}>{busy ? (live ? "Extracting…" : "Adding…") : "Ingest"}</button>
+          {!live && <p className="col-span-2 text-[11px] text-slate-500">Offline mode takes structured claims; free text needs CHRONO_MODE=live.</p>}
+          {err && <div className="col-span-2 text-xs text-red-700">{err}</div>}
+        </form>
+      )}
+    </div>
+  );
+}
+
 export default function LiveTrace() {
   const { health, sources, refresh, applyTrust } = useAppState();
   const ws = health?.workspace;
@@ -168,6 +231,9 @@ export default function LiveTrace() {
           </div>
           <div className="mt-2">
             <InjectFalse defaultSubject={ws?.kind === "synthetic" ? "C00" : "Acme"} onBatch={(b) => run(async () => b)} />
+          </div>
+          <div className="mt-2">
+            <AddEpisode live={ws?.mode === "live"} sourceIds={sources.map((x) => x.id)} onBatch={(b) => run(async () => b)} />
           </div>
           {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
         </div>

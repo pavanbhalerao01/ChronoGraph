@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from app.api.deps import new_id, stream_ingest_events, ws
 from app.models.api import OpResult, ResetIn, SyntheticIn
@@ -16,7 +16,10 @@ async def info(request: Request) -> dict:
 @router.post("/workspace/reset", response_model=OpResult)
 async def reset(request: Request, body: ResetIn | None = None) -> OpResult:
     w = ws(request)
-    w.reset((body or ResetIn()).mode)
+    mode = (body or ResetIn()).mode
+    if mode == "live" and getattr(request.app.state, "live", None) is None:
+        raise HTTPException(400, "live mode needs CHRONO_MODE=live at start-up (see README)")
+    w.reset(mode)
     return OpResult(counts=w.info())
 
 

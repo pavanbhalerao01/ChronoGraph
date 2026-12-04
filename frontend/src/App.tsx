@@ -32,7 +32,10 @@ function TopBar() {
             <span>workspace: {ws.kind === "demo" ? "Acme demo" : ws.kind}</span>
             <span>· {ws.n_sources} sources</span>
             <span>· {ws.n_claims} claims</span>
-            <span>· Neo4j: {health?.neo4j.replace("_", " ")}</span>
+            <span title={health?.live_problem ?? health?.neo4j}>
+              · Neo4j: {(health?.neo4j ?? "").split(":")[0].replace("_", " ")}
+              {health?.mode === "live" && <> · LLM: {health?.live_problem ? <span className="text-amber-300">not ready</span> : health?.llm}</>}
+            </span>
           </>
         ) : (
           <span>connecting…</span>

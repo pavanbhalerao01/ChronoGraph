@@ -17,7 +17,7 @@ class Flags(BaseModel):
 
 
 class ResetIn(BaseModel):
-    mode: Literal["offline", "live"] = "offline"
+    mode: Literal["offline", "live"] | None = None  # None keeps the server's mode
 
 
 class SyntheticIn(BaseModel):
