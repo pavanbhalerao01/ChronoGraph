@@ -1,20 +1,19 @@
 import { useState, type ReactNode } from "react";
 import { AppStateProvider, useAppState } from "./hooks/useAppState";
+import Compare from "./pages/Compare";
 import LiveTrace from "./pages/LiveTrace";
+import Results from "./pages/Results";
 import Sources from "./pages/Sources";
+import Timeline from "./pages/Timeline";
 
 const TABS = ["Live Trace", "Timeline", "Compare", "Results", "Sources"] as const;
 type Tab = (typeof TABS)[number];
 
-function Pending({ name }: { name: string }) {
-  return <div className="card text-sm text-slate-500">{name} is not built yet.</div>;
-}
-
 const PAGES: Record<Tab, () => ReactNode> = {
   "Live Trace": () => <LiveTrace />,
-  Timeline: () => <Pending name="Timeline" />,
-  Compare: () => <Pending name="Compare" />,
-  Results: () => <Pending name="Results" />,
+  Timeline: () => <Timeline />,
+  Compare: () => <Compare />,
+  Results: () => <Results />,
   Sources: () => <Sources />,
 };
 

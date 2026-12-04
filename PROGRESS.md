@@ -15,7 +15,7 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 - [x] Phase 3 — Evaluation harness
 - [x] Phase 4 — API with live trace
 - [x] Phase 5 — Frontend: Live Trace + Sources
-- [ ] Phase 6 — Frontend: Timeline, Compare, Results
+- [x] Phase 6 — Frontend: Timeline, Compare, Results
 - [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM
 - [ ] Phase 8 — Polish, docs, packaging
 
@@ -202,4 +202,21 @@ SPEC §13.3 check:
   post. (2) **Run batch** with the 4 suggested questions; click a question in *Batch status* to see the three systems side by
   side. (3) **Inject false source** → re-run; ChronoGraph keeps Rahul Mehta, baselines switch. (4) Sources tab: priors,
   learned trust, registry, summaries.
-- Known issues: Timeline/Compare/Results tabs are placeholders until Phase 6.
+- Known issues: Timeline/Compare/Results tabs were placeholders until Phase 6 (now built).
+
+### Phase 6 — Frontend: Timeline, Compare, Results ✅
+- **Timeline**: entity + relation pickers, as-of slider (t_q, dashed line), custom SVG year-axis timeline with one bar per
+  edge coloured by state (SUPPORTED blue, SUPERSEDED grey, RETRACTED red struck-through, REFINED teal, CONTESTED amber dashed,
+  REJECTED light red), hover tooltip (sources with reliability, belief, change type), click → edge details, React Flow
+  "graph as of t_q", Newest-wins belief at t_q. "Show F4 hops" calls `/api/explain` and draws hop 1 (t1) on the
+  anchor lane, hop 2's lane (e.g. Rahul Mehta EMPLOYED_BY) with t2 = before_start and a purple arrow between them.
+- **Compare**: questions × systems table; F1–F4 toggles call `/api/compare` with ablation flags (backend rebuilds the
+  engine from the claim log); ablated column shown next to the full one, rows whose correctness changes highlighted.
+  Demo with F2+F4 off: full ChronoGraph 4/4, ablated 2/4 (CEO → Vikram Das; multihop → no answer), Newest-wins 1/4, Latest-doc 1/4.
+- **Results**: reads only `/api/eval/results`; empty state + "Run evaluation" (background job, polled); 4 KPI tiles,
+  accuracy-by-type bars, attack sweep, ablation heatmap (single-hue sequential), calibration diagram, LLM-call scaling
+  (log y), learned trust vs prior, F5 monthly bars, noise/late tables, sensitivity, McNemar. Every chart has a legend and
+  a table view; palette validated with the dataviz validator (contrast WARN on 4 slots → table views provided).
+- Checks: `npm run build` OK (vendor chunks split; one >500 kB recharts chunk warning remains, harmless). Drove all
+  three tabs in headless Chrome, no console errors; screenshots reviewed.
+- Known issues: light theme only; timeline SVG is fixed 860 px wide (scrolls on small screens).
