@@ -12,7 +12,7 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 ## Checklist
 - [x] Phase 1 — Skeleton and tooling
 - [x] Phase 2 — Pure engine port
-- [ ] Phase 3 — Evaluation harness
+- [x] Phase 3 — Evaluation harness
 - [ ] Phase 4 — API with live trace
 - [ ] Phase 5 — Frontend: Live Trace + Sources
 - [ ] Phase 6 — Frontend: Timeline, Compare, Results
@@ -43,21 +43,36 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
   counts for NewestWins, LatestDocument, ChronoGraph and all 4 ablations on seeds 1–5 and 7.
 - Seed 7, port vs prototype (both actually run; identical):
 
-| System | current_ceo | asof_ceo | multihop | board | hq | revenue | overall | LLM calls |
-|---|---|---|---|---|---|---|---|---|
-| NewestWins (port) | 0.6167 | 0.9351 | 0.0000 | 0.0000 | 0.9667 | 0.9643 | 0.7093 | 1449 |
-| NewestWins (proto) | 0.6167 | 0.9351 | 0.0000 | 0.0000 | 0.9667 | 0.9643 | 0.7093 | 1449 |
-| LatestDocument (port) | 0.6333 | 0.9416 | 0.0000 | 0.0000 | 0.9667 | 0.9643 | 0.7115 | 0 |
-| LatestDocument (proto) | 0.6333 | 0.9416 | 0.0000 | 0.0000 | 0.9667 | 0.9643 | 0.7115 | 0 |
-| ChronoGraph (port) | 0.9833 | 0.9675 | 0.9545 | 0.7500 | 0.9667 | 0.9690 | 0.9526 | 77 |
-| ChronoGraph (proto) | 0.9833 | 0.9675 | 0.9545 | 0.7500 | 0.9667 | 0.9690 | 0.9526 | 77 |
-| −F1 (port) | 0.9833 | 0.9675 | 0.9545 | 0.0000 | 0.9500 | 0.1429 | 0.5198 | 526 |
-| −F1 (proto) | 0.9833 | 0.9675 | 0.9545 | 0.0000 | 0.9500 | 0.1429 | 0.5198 | 526 |
-| −F2 (port) | 0.5667 | 0.8182 | 0.7662 | 0.7500 | 0.9333 | 0.9714 | 0.8667 | 77 |
-| −F2 (proto) | 0.5667 | 0.8182 | 0.7662 | 0.7500 | 0.9333 | 0.9714 | 0.8667 | 77 |
-| −F3 (port) | 0.2667 | 0.2727 | 0.2597 | 0.7500 | 0.5500 | 0.9714 | 0.6432 | 5 |
-| −F3 (proto) | 0.2667 | 0.2727 | 0.2597 | 0.7500 | 0.5500 | 0.9714 | 0.6432 | 5 |
-| −F4 (port) | 0.9833 | 0.9675 | 0.0000 | 0.7500 | 0.9667 | 0.9690 | 0.7907 | 77 |
+| System | current_ceo | asof_ceo | multihop | board | hq | revenue | overall | LLM calls |
+
+|---|---|---|---|---|---|---|---|---|
+
+| NewestWins (port) | 0.6167 | 0.9351 | 0.0000 | 0.0000 | 0.9667 | 0.9643 | 0.7093 | 1449 |
+
+| NewestWins (proto) | 0.6167 | 0.9351 | 0.0000 | 0.0000 | 0.9667 | 0.9643 | 0.7093 | 1449 |
+
+| LatestDocument (port) | 0.6333 | 0.9416 | 0.0000 | 0.0000 | 0.9667 | 0.9643 | 0.7115 | 0 |
+
+| LatestDocument (proto) | 0.6333 | 0.9416 | 0.0000 | 0.0000 | 0.9667 | 0.9643 | 0.7115 | 0 |
+
+| ChronoGraph (port) | 0.9833 | 0.9675 | 0.9545 | 0.7500 | 0.9667 | 0.9690 | 0.9526 | 77 |
+
+| ChronoGraph (proto) | 0.9833 | 0.9675 | 0.9545 | 0.7500 | 0.9667 | 0.9690 | 0.9526 | 77 |
+
+| −F1 (port) | 0.9833 | 0.9675 | 0.9545 | 0.0000 | 0.9500 | 0.1429 | 0.5198 | 526 |
+
+| −F1 (proto) | 0.9833 | 0.9675 | 0.9545 | 0.0000 | 0.9500 | 0.1429 | 0.5198 | 526 |
+
+| −F2 (port) | 0.5667 | 0.8182 | 0.7662 | 0.7500 | 0.9333 | 0.9714 | 0.8667 | 77 |
+
+| −F2 (proto) | 0.5667 | 0.8182 | 0.7662 | 0.7500 | 0.9333 | 0.9714 | 0.8667 | 77 |
+
+| −F3 (port) | 0.2667 | 0.2727 | 0.2597 | 0.7500 | 0.5500 | 0.9714 | 0.6432 | 5 |
+
+| −F3 (proto) | 0.2667 | 0.2727 | 0.2597 | 0.7500 | 0.5500 | 0.9714 | 0.6432 | 5 |
+
+| −F4 (port) | 0.9833 | 0.9675 | 0.0000 | 0.7500 | 0.9667 | 0.9690 | 0.7907 | 77 |
+
 | −F4 (proto) | 0.9833 | 0.9675 | 0.0000 | 0.7500 | 0.9667 | 0.9690 | 0.7907 | 77 |
 
 - Design decisions / spec gaps (behaviour kept identical to the prototype, nothing "improved"):
@@ -71,3 +86,51 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
      exactly the seed table for all synthetic relations (tested). The API/demo uses the seeded registry (SPEC §4).
   4. `Store.put_edge(e, key)` takes the key explicitly (key depends on cardinality and the F1 ablation flag).
 - Known issues: none in this phase.
+
+### Phase 3 — Evaluation harness ✅
+- Built: `app/eval/metrics.py` (accuracy, robustness, ECE/Brier, exact McNemar, timing, tracemalloc peak),
+  `app/eval/experiments.py` (experiments 1–8), CLI `uv run python -m app.eval.run_all --seeds 1 2 3 4 5`
+  writing `results/<name>.json` with timestamp + git commit + seeds, and `results/index.json`. Full run ≈ 33 s.
+- Tests: 76 passed (added metrics + run_all tests).
+- Output of `run_all --seeds 1 2 3 4 5` (numbers copied from results/*.json produced by that run):
+
+```
+Main (5-seed mean ± sd)
+| System | current_ceo | asof_ceo | multihop | board | hq | revenue | overall | robustness | LLM calls |
+|---|---|---|---|---|---|---|---|---|---|
+| NewestWins | 0.680 ± 0.027 | 0.926 ± 0.020 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.943 ± 0.032 | 0.962 ± 0.009 | 0.710 ± 0.004 | 0.000 | 1434 |
+| LatestDocument | 0.697 ± 0.027 | 0.945 ± 0.015 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.947 ± 0.027 | 0.963 ± 0.009 | 0.715 ± 0.002 | 0.022 | 0 |
+| UniformTrust | 0.747 ± 0.038 | 0.970 ± 0.010 | 0.918 ± 0.025 | 0.717 ± 0.053 | 0.943 ± 0.032 | 0.962 ± 0.009 | 0.924 ± 0.009 | 0.175 | 93 |
+| LearnedFromUniform | 0.890 ± 0.045 | 0.900 ± 0.025 | 0.863 ± 0.043 | 0.717 ± 0.053 | 0.943 ± 0.032 | 0.958 ± 0.005 | 0.911 ± 0.017 | 0.805 | 93 |
+| ChronoGraph | 0.963 ± 0.036 | 0.978 ± 0.011 | 0.944 ± 0.029 | 0.717 ± 0.053 | 0.960 ± 0.022 | 0.968 ± 0.008 | 0.948 ± 0.006 | 0.921 | 93 |
+
+Seed 7: {'NewestWins': '644/908 = 0.7093', 'LatestDocument': '646/908 = 0.7115', 'UniformTrust': '839/908 = 0.9240', 'LearnedFromUniform': '841/908 = 0.9262', 'ChronoGraph': '865/908 = 0.9526'}
+McNemar seed 7: {'ChronoGraph_vs_NewestWins': (221, 0, '5.93e-67'), 'ChronoGraph_vs_LatestDocument': (219, 0, '2.37e-66'), 'ChronoGraph_vs_UniformTrust': (26, 0, '2.98e-08'), 'ChronoGraph_vs_LearnedFromUniform': (28, 4, '1.93e-05')}
+
+Ablation (5-seed mean)
+| Variant | current_ceo | asof_ceo | multihop | board | hq | revenue | overall | LLM calls |
+|---|---|---|---|---|---|---|---|---|
+| full | 0.963 | 0.978 | 0.944 | 0.717 | 0.960 | 0.968 | 0.948 | 92.6 |
+| -F1 | 0.923 | 0.943 | 0.909 | 0.000 | 0.953 | 0.140 | 0.501 | 540.0 |
+| -F2 | 0.697 | 0.860 | 0.813 | 0.717 | 0.953 | 0.960 | 0.884 | 92.6 |
+| -F3 | 0.237 | 0.253 | 0.247 | 0.717 | 0.567 | 0.971 | 0.636 | 5.0 |
+| -F4 | 0.963 | 0.978 | 0.000 | 0.717 | 0.960 | 0.968 | 0.789 | 92.6 |
+
+F5: {'dirty_refreshes': 119, 'dirty_refreshes_new_edge_only': 119, 'full_refreshes': 720} time dirty 0.0068s vs full 0.0314s
+
+SPEC §13.3 check:
+  ChronoGraph: expected 0.948 got 0.9480 -> MATCH
+  NewestWins: expected 0.71 got 0.7103 -> MATCH
+  LatestDocument: expected 0.715 got 0.7152 -> MATCH
+  -F1: expected 0.501 got 0.5013 -> MATCH
+  -F2: expected 0.884 got 0.8843 -> MATCH
+  -F3: expected 0.636 got 0.6358 -> MATCH
+  -F4: expected 0.789 got 0.7893 -> MATCH
+```
+- Also verified against the prototype's own output: attack sweep identical; learned trust per source identical.
+  Attack sweep (current-CEO acc, seeds 1–3) at false_rate 0.5: NewestWins 0.000, LatestDocument 0.044, ChronoGraph 0.956.
+  Scaling (seed 7): 2000 companies / 75,956 claims → ChronoGraph 2,756 LLM calls vs NewestWins 48,771, ~94 µs/claim, 43 MB peak.
+  Calibration (5 seeds pooled, n=311 disputed CEO edges): ECE 0.175, Brier 0.116.
+- Notes: UniformTrust = r fixed at 0.6; LearnedFromUniform = all priors 0.5 (not in the prototype; no expected values to
+  compare). F5 reports both the spec's state-aware dirty count and the prototype's new-edge-only count (equal here: 119).
+- Known issues: none.

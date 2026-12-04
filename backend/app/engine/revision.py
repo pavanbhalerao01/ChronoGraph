@@ -68,6 +68,8 @@ class ChronoEngine(QueryMixin):
         self.llm_calls = 0
         self.tx = 0
         self.f3_events: list[str] = []
+        # (generator kind, F3 type) — evaluation metadata only; rules never read claim.kind/truth
+        self.f3_log: list[tuple[str | None, str]] = []
         self.dirty: set[str] = set()  # subjects that received a new edge (prototype F5 semantics)
         self.claims_ingested = 0
 
@@ -203,6 +205,7 @@ class ChronoEngine(QueryMixin):
             self.llm_calls += 1
         ctype = cls.type
         self.f3_events.append(str(ctype))
+        self.f3_log.append((c.kind, str(ctype)))
         new.change_type = ctype
         trust_before: dict[str, float] = {}
         if ctype == ChangeType.REFINE:
