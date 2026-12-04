@@ -16,7 +16,7 @@ Autonomous build run (started 2026-12-04). Phases from `docs/PROMPTS.md`.
 - [x] Phase 4 — API with live trace
 - [x] Phase 5 — Frontend: Live Trace + Sources
 - [x] Phase 6 — Frontend: Timeline, Compare, Results
-- [ ] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM  *(code complete; real-LLM pipeline verified with Gemini; Neo4j run pending Docker/WSL)*
+- [x] Phase 7 — Live mode: Neo4j + graphiti-core + real LLM
 - [x] Phase 8 — Polish, docs, packaging
 
 ## Phase notes
@@ -294,4 +294,31 @@ SPEC §13.3 check:
 - Tests: 118 passed, 4 skipped (Neo4j). The prototype regression numbers are unchanged.
 - Still pending: the Neo4j-backed run. Docker Desktop is installed but cannot start because WSL is not installed.
   Fix: run `wsl --install` as administrator, reboot, then `.\start.ps1 -LiveDemo`.
+
+### Phase 7: full live run (Neo4j 5.26 in Docker + graphiti-core 0.32.1 + Gemini `gemini-3.5-flash-lite`) ✅
+- `.\start.ps1 -LiveDemo` (launcher → Neo4j → backend → frontend → live demo) took 159 s end to end. Answers on the
+  4 Nimbus paragraphs: ChronoGraph 4/4 (Meera Iyer; 36 Cr; Orion Systems; Anil Kapoor + Sara Thomas). Newest-wins 0/4
+  (Daniel Roy; 40 Cr; Nimbus Robotics; Sara Thomas). The forum rumour lost the F2 dispute at belief 0.79, and
+  forum_0's trust fell from 0.40 to 0.36.
+- UI on the live stack (headless Chrome):
+  - free-text episode via "+ Add episode": about 23 s, and the new board member appears in the trace and answers;
+  - live question batch: PLAN/ANSWER carry "1 LLM call";
+  - Load demo (Acme) on Neo4j, then Run batch: 4/4 correct;
+  - Timeline, Compare, Sources and Results tabs load.
+- Tests with Neo4j running: 126 passed, 0 skipped (including "demo on Neo4j == in-memory").
+- Bugs found by the live run and fixed:
+  - `schema.cypher` was split on a `;` inside a comment.
+  - `record.data()` turned FACT relationships into tuples; the store now returns `properties(f)`.
+  - Extraction now retries Gemini 429/503 errors that Graphiti's own 2 retries don't cover, walking the cause chain.
+  - The extraction instructions now keep rumoured claims, which the small model sometimes dropped.
+  - Live workspaces now get suggested questions built from the stored facts.
+  - A writer faithfulness guard rejects LLM answer text that omits a value or says "no valid fact" when values
+    exist; the deterministic writer is used instead.
+  - Trace labels now show who planned and wrote (`llm:planner` / `fallback:*`) instead of a hard-coded label.
+  - `start.ps1` finds per-user Docker installs.
+- Known limits:
+  - The free-tier Gemini key hits per-minute quotas. Calls are retried, but a batch of 5 questions can take a few
+    minutes.
+  - `gemini-3.5-flash-lite` extraction is nondeterministic: graph details such as board valid_at vary between runs.
+  - Graphiti logs "equivalent index already exists" at start-up. This is harmless.
 

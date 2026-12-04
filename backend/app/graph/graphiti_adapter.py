@@ -33,6 +33,8 @@ _AMOUNT = r"(?:Rs\.?\s*|INR\s*|\$|USD\s*)?\d+(?:[.,]\d+)?\s*(?:Cr|crore|lakh|mil
 # custom_extraction_instructions on add_episode; no custom edge-type hooks are needed).
 EXTRACTION_INSTRUCTIONS = """\
 Treat revenue amounts (e.g. "40 Cr") and founding dates as entities so that facts can point to them.
+Always extract claims that are rumoured, reported, alleged or unconfirmed, exactly as stated: never drop a claim because
+its source sounds unreliable. Keep the hedge word in the fact text; the system weighs source reliability itself.
 Use these relation names whenever they apply (UPPER_SNAKE_CASE):
 - CEO_OF: from the COMPANY to the PERSON who is its chief executive.
 - EMPLOYED_BY: from a PERSON to a COMPANY they work or worked for (include past employers).
@@ -264,6 +266,7 @@ class GraphitiAdapter:
         from graphiti_core import Graphiti
 
         self.group_id = group_id
+        self.retry_waits: tuple[float, ...] = (10.0, 30.0, 60.0)
         self.counter = CallCounter()
         llm = self.counter.wrap(make_llm_client(settings))
         self.graphiti = Graphiti(settings.neo4j_uri, settings.neo4j_user, settings.neo4j_password,
@@ -275,12 +278,29 @@ class GraphitiAdapter:
 
     async def extract(self, text: str, *, source_id: str, reference_time: datetime,
                       episode_id: str) -> Extraction:
+        import asyncio
+        import logging
+
         from graphiti_core.nodes import EpisodeType
 
+        from app.graph.llm_live import is_transient
+
         before = self.counter.calls
-        res = await self.graphiti.add_episode(
-            name=episode_id, episode_body=text, source_description=source_id, reference_time=reference_time,
-            source=EpisodeType.text, group_id=self.group_id, custom_extraction_instructions=EXTRACTION_INSTRUCTIONS)
+        for attempt, wait in enumerate((*self.retry_waits, None)):
+            try:
+                res = await self.graphiti.add_episode(
+                    name=episode_id, episode_body=text, source_description=source_id, reference_time=reference_time,
+                    source=EpisodeType.text, group_id=self.group_id,
+                    custom_extraction_instructions=EXTRACTION_INSTRUCTIONS)
+                break
+            except Exception as exc:
+                # busy models (503) and free-tier per-minute limits (429) pass within a minute
+                if wait is None or not is_transient(exc):
+                    raise
+                logging.getLogger("chronograph.live").warning(
+                    "Graphiti extraction attempt %d failed (%s); retrying in %.0fs", attempt + 1, exc.__cause__ or exc,
+                    wait)
+                await asyncio.sleep(wait)
         out = edges_to_claims(res.nodes, res.edges, source_id=source_id, reference_time=reference_time,
                               episode_text=text, episode_id=episode_id, episode_uuid=res.episode.uuid)
         out.llm_calls = self.counter.calls - before

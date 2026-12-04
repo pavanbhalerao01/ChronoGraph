@@ -172,3 +172,16 @@ def test_eval_results_empty_then_run(client):
         time.sleep(0.05)
     res = client.get("/api/eval/results").json()
     assert res["available"] and res["experiments"]["f5"]["data"]["full_refreshes"] == 720
+
+
+def test_suggest_questions_from_stored_facts():
+    from app.services.workspace import Workspace
+
+    w = Workspace()
+    w.load_demo()
+    qs = w.suggest_from_graph(limit=20)
+    assert "Who is Acme's CEO now?" in qs and "Who sits on Acme's board?" in qs
+    assert "What was Acme's 2024 revenue?" in qs and "Where did Acme's 2023 CEO work before joining?" in qs
+    from app.engine.planner import offline_plan
+    for q in qs:  # every suggestion must be answerable by the template planner
+        offline_plan(q, w.t_now)

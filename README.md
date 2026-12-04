@@ -174,7 +174,7 @@ These values match the reference prototype exactly. `tests/test_regression_proto
 ## 5. Tests and lint
 
 ```powershell
-cd backend; uv run python -m pytest -q          # 113 passed, 4 skipped (the Neo4j tests, when no DB is running)
+cd backend; uv run python -m pytest -q          # 126 passed with Neo4j running (the 4 Neo4j tests skip without it)
 cd backend; uv run python -m ruff check .
 cd frontend; npm run build                       # TypeScript type-check + production build
 ```
@@ -196,9 +196,12 @@ reference/            the prototype (ground truth for the regression test)
 
 ## 7. Known limitations
 
-- The real-LLM side of live mode was run with Gemini (`app.live_check`): it answered 4/4 demo questions correctly,
-  while newest-wins got the CEO and the board wrong. Storing the results in Neo4j (`Neo4jStore`, Graphiti's own
-  dedup) has not been run yet because Docker was not available. `tests/test_neo4j_store.py` covers it once Neo4j is up.
+- Live mode was run end to end with Neo4j 5.26, graphiti-core 0.32.1 and Gemini `gemini-3.5-flash-lite`
+  (`.\start.ps1 -LiveDemo`, about 2.5 min). ChronoGraph answered 4/4 demo questions; newest-wins answered 0/4.
+  A free-tier Gemini key hits per-minute quotas: calls are retried with backoff, so a live question batch can take a
+  few minutes.
+- Small LLMs extract nondeterministically. Exact dates of incidental facts can vary between live runs, but the
+  answers are decided by ChronoGraph's rules.
 - Offline mode understands the question templates of SPEC §7.3 (current/as-of CEO, "before joining", board, HQ,
   revenue for a year). Other wording returns "unsupported question in offline mode".
 - The F3 fallback gap uses the prototype's `+5000` on `yyyymmdd` keys, which in practice means "starts in a later

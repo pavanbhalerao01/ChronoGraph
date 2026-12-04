@@ -324,3 +324,44 @@ def test_live_llm_retries_transient_errors(live_llm):
         assert cl.n == 3 and llm.fallbacks == 0
     finally:
         llm.close()
+
+
+def test_transient_detection_walks_graphiti_cause_chain():
+    from app.graph.llm_live import is_transient
+
+    try:
+        try:
+            raise RuntimeError("ServerError 503 UNAVAILABLE: high demand")
+        except RuntimeError as inner:
+            raise Exception from inner  # graphiti's gemini client re-raises like this
+    except Exception as outer:
+        assert is_transient(outer)
+    assert not is_transient(ValueError("invalid relation"))
+
+
+def test_writer_guard_rejects_unfaithful_text(live_llm):
+    from app.graph.llm_live import writer_problem
+    ev = Evidence(QueryPlan("Acme", 20240701, [Hop("REVENUE", period=2024)], "revenue"), values=["36 Cr"])
+    assert writer_problem("Acme's 2024 revenue was 36 Cr [official_0].", ev) is None
+    assert writer_problem("There is no valid fact for 2024 revenue; 36 Cr is valid only from 2025.", ev)
+    assert writer_problem("Acme's revenue was 40 Cr.", ev)
+    llm, _ = live_llm({"WriteOut": {"answer": "There is no valid fact for that date."}})
+    text = llm.write("What was Acme's 2024 revenue?", ev)
+    assert "36 Cr" in text and llm.fallbacks == 1  # offline writer used instead
+
+
+def test_trace_labels_reflect_live_planner_and_fallback(live_llm):
+    llm, _ = live_llm({"PlanOut": {"anchor_entity": "Acme", "qtype": "current",
+                                   "hops": [{"relation": "CEO_OF"}]},
+                       "WriteOut": {"answer": "nothing useful"}})
+    from app.engine.trace import ListSink
+    from app.services.answers import answer_question
+    w = Workspace()
+    w.load_demo()
+    w.engine.llm = llm
+    sink = ListSink()
+    w.tracer.sink = sink
+    answer_question(w, "Who is Acme's CEO now?", None, (True, True, True, True), "q1")
+    by = {e.stage: e.decided_by for e in sink.events if e.stage in ("PLAN", "ANSWER")}
+    assert by["PLAN"] == "llm:planner"
+    assert by["ANSWER"].startswith("fallback:writer:offline")  # "nothing useful" omits Rahul Mehta

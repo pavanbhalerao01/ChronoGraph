@@ -178,6 +178,29 @@ class Workspace:
                 "t_now": to_iso(self.t_now), "suggested_questions": self.suggested,
                 "episodes": self.episodes}
 
+    def suggest_from_graph(self, limit: int = 8) -> list[str]:
+        """Questions the offline templates understand, built from the facts actually stored.
+
+        Used after free-text (live) episodes, where no scripted question list exists.
+        """
+        rels: dict[str, dict[str, list]] = {}
+        for e in self.engine.store.all_edges():
+            rels.setdefault(e.s, {}).setdefault(e.p, []).append(e)
+        out: list[str] = []
+        for s, by in rels.items():
+            if "CEO_OF" in by:
+                out.append(f"Who is {s}'s CEO now?")
+                first = min(by["CEO_OF"], key=lambda e: e.valid_from)
+                if any(x.p == "EMPLOYED_BY" for x in self.engine.store.edges_for_subject(first.o)):
+                    out.append(f"Where did {s}'s {first.valid_from // 10000} CEO work before joining?")
+            if "BOARD_MEMBER" in by:
+                out.append(f"Who sits on {s}'s board?")
+            for y in sorted({e.period for e in by.get("REVENUE", []) if e.period}):
+                out.append(f"What was {s}'s {y} revenue?")
+            if "HQ_IN" in by:
+                out.append(f"Where is {s} headquartered?")
+        return out[:limit]
+
     def resolve_entity(self, name: str) -> str:
         """Case-insensitive match against known entities; unknown names are returned unchanged."""
         low = name.strip().lower()

@@ -78,7 +78,8 @@ def answer_question(ws: Workspace, question: str, t_q: TimeKey | None, flags: tu
     plan.anchor_entity = ws.resolve_entity(plan.anchor_entity)
     rec["plan"] = plan_dict(plan)
     tr.emit("PLAN", f"{plan.qtype}: {len(plan.hops)} hop(s) from {plan.anchor_entity} as of {to_iso(plan.t_q)}",
-            detail={"question": question, **rec["plan"]}, decided_by="rule:template", llm_call=False)
+            detail={"question": question, **rec["plan"]}, decided_by=getattr(eng.llm, "plan_by", "rule:template"),
+            llm_call=hasattr(eng.llm, "plan_by"))
     prev_tracer = eng.tracer
     eng.tracer = tr  # ablation replicas trace into the same batch
     try:
@@ -94,7 +95,7 @@ def answer_question(ws: Workspace, question: str, t_q: TimeKey | None, flags: tu
                                     "branches": ev.branches, "correct": rec["chronograph"]["correct"],
                                     "truth": truth},
             edge_ids=[e.id for e in ev.edges], beliefs={e.id: round(e.belief, 4) for e in ev.edges},
-            decided_by="writer:offline")
+            decided_by=getattr(eng.llm, "write_by", "writer:offline"), llm_call=hasattr(eng.llm, "write_by"))
     rec["baselines"] = {}
     for sys_ in (ws.nw, ws.ld):
         bev = baseline_answer(sys_, plan)

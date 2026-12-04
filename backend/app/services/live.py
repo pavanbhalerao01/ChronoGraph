@@ -144,6 +144,9 @@ class LiveService:
         events = await asyncio.to_thread(self.w.ingest, ext.claims, batch_id, True, pre)
         await asyncio.to_thread(self.persist_rules)
         self.w.episodes += 1
+        if self.w.kind in ("empty", "live"):
+            self.w.kind = "live"
+            self.w.suggested = await asyncio.to_thread(self.w.suggest_from_graph)
         stream_ingest_events(request, events, batch_id, op="episode")
         return OpResult(batch_id=batch_id, counts=self.w.info(), detail={
             "episode_id": episode_id, "claims": len(ext.claims), "graphiti_facts": facts,

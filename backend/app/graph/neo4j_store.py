@@ -17,7 +17,7 @@ from app.engine.types import ChangeType, Edge, EdgeKey, EdgeState, Source
 
 SCHEMA = Path(__file__).parent / "cypher" / "schema.cypher"
 
-_FACT_RETURN = "s.name AS s, o.name AS o, f AS f"
+_FACT_RETURN = "s.name AS s, o.name AS o, properties(f) AS f"  # .data() turns relationships into tuples
 
 # Entities are matched by uuid (resolved in Python, see _entity_uuids) so a name that Graphiti
 # stored twice never produces two FACT relationships.
@@ -90,11 +90,22 @@ class Neo4jStore:
         recs, _, _ = self.driver.execute_query(query, parameters_=params, database_=self.database)
         return [r.data() for r in recs]
 
-    def apply_schema(self) -> None:
-        for stmt in SCHEMA.read_text(encoding="utf-8").split(";"):
-            body = "\n".join(ln for ln in stmt.splitlines() if not ln.strip().startswith("//")).strip()
+    def apply_schema(self) -> list[str]:
+        """Run schema.cypher; returns warnings for statements an existing index already covers.
+
+        Comment lines are removed *before* splitting on ';' (a comment may contain one).
+        """
+        text = "\n".join(ln for ln in SCHEMA.read_text(encoding="utf-8").splitlines()
+                         if not ln.strip().startswith("//"))
+        warnings = []
+        for stmt in text.split(";"):
+            body = stmt.strip()
             if body:
-                self._run(body)
+                try:
+                    self._run(body)
+                except Exception as exc:  # noqa: BLE001 - e.g. an equivalent index created by Graphiti
+                    warnings.append(f"{body.split(' IF')[0]}: {exc}")
+        return warnings
 
     def clear(self) -> None:
         """Delete this group's ChronoGraph facts, sources and rules (Graphiti's own nodes stay)."""

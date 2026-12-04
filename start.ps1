@@ -47,8 +47,11 @@ try {
 
 # ---- Neo4j (live only) ------------------------------------------------------------------------
 if ($mode -eq "live") {
-    $docker = Get-Command docker -ErrorAction SilentlyContinue
-    if (-not $docker) { throw "Live mode needs Docker Desktop (README section 3). Or run: .\start.ps1 -Offline" }
+    $dockerExe = $null
+    try { $dockerExe = Find-Tool "docker" @("$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe",
+                                            "$env:ProgramFiles\Docker\Docker\resources\bin\docker.exe") } catch { }
+    if (-not $dockerExe) { throw "Live mode needs Docker Desktop (README section 3). Or run: .\start.ps1 -Offline" }
+    $env:Path = (Split-Path $dockerExe) + ";" + $env:Path   # compose plugin and credential helpers live next to it
     & docker version --format '{{.Server.Version}}' *> $null
     if ($LASTEXITCODE -ne 0) {
         throw "Docker engine is not running. Start Docker Desktop and wait until it says 'Engine running'. (It needs WSL 2: 'wsl --install' as administrator, then reboot.)"

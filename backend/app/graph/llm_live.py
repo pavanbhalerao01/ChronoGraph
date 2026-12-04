@@ -98,6 +98,9 @@ class LiveLLM:
         self.name = f"live:{type(client).__name__}"
         self.fallbacks = 0
         self.retry_waits = retry_waits
+        # who produced the last plan / answer text, for the trace's decided_by (SPEC §8)
+        self.plan_by = "llm:planner"
+        self.write_by = "llm:writer"
         self._offline = OfflineLLM()
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, name="live-llm", daemon=True).start()
@@ -176,9 +179,11 @@ class LiveLLM:
             hops = [Hop(canonical(h.relation)[0], h.direction, h.time_fn, h.period) for h in out.hops]
             hops[0].time_fn = "query"
             t = to_key(date.fromisoformat(out.as_of[:10])) if out.as_of else t_q
+            self.plan_by = "llm:planner"
             return QueryPlan(out.anchor_entity, t, hops, qtype=out.qtype)
         except Exception as exc:  # noqa: BLE001
             self._fallback("plan", exc)
+            self.plan_by = "fallback:rule:template"  # reason is in the server log
             return offline_plan(question, t_q)  # raises UnsupportedQuestion if the templates do not match either
 
     def write(self, question: str, evidence: Evidence) -> str:
@@ -194,19 +199,59 @@ class LiveLLM:
                   "If no_information is true, say the graph has no valid fact for that date.\n"
                   f"{json.dumps(packet, ensure_ascii=False)}")
         try:
-            return self._ask(prompt, WriteOut).answer  # type: ignore[attr-defined]
+            text = self._ask(prompt, WriteOut).answer  # type: ignore[attr-defined]
+            problem = writer_problem(text, evidence)
+            if problem:
+                raise ValueError(f"answer text rejected: {problem}")
+            self.write_by = "llm:writer"
+            return text
         except Exception as exc:  # noqa: BLE001
             self._fallback("write", exc)
+            self.write_by = "fallback:writer:offline"
             return offline_write(question, evidence)
 
     def close(self) -> None:
         self._loop.call_soon_threadsafe(self._loop.stop)
 
 
-def _is_transient(exc: Exception) -> bool:
-    text = f"{type(exc).__name__} {exc}".lower()
-    return any(k in text for k in ("rate limit", "ratelimit", "429", "503", "unavailable", "high demand", "overloaded",
-                                   "resource_exhausted", "quota"))
+_TRANSIENT = ("rate limit", "ratelimit", "429", "500", "502", "503", "504", "unavailable", "high demand",
+              "overloaded", "resource_exhausted", "quota", "servererror", "internal", "timeout", "deadline")
+
+
+def _is_transient(exc: BaseException) -> bool:
+    """Walks the cause chain: graphiti re-raises provider errors as a bare ``Exception from e``."""
+    seen = 0
+    e: BaseException | None = exc
+    while e is not None and seen < 8:
+        text = f"{type(e).__name__} {e}".lower()
+        if any(k in text for k in _TRANSIENT):
+            return True
+        e = e.__cause__ or e.__context__
+        seen += 1
+    return False
+
+
+is_transient = _is_transient
+
+
+_NEGATIVE = ("no valid fact", "no information", "no data", "not available", "unknown", "does not have")
+
+
+def writer_problem(text: str, ev: Evidence) -> str | None:
+    """Faithfulness guard for the LLM writer: the sentence must state exactly what the evidence says.
+
+    The answer values come from the engine; the model only phrases them. Text that drops a value or
+    claims there is no information while values exist is rejected (observed with a small Gemini model).
+    """
+    low = text.lower()
+    if ev.no_information or not ev.values:
+        return None
+    missing = [v for v in ev.values if v.lower() not in low]
+    if missing:
+        return f"does not mention {', '.join(missing)}"
+    if any(n in low for n in _NEGATIVE):
+        return "claims there is no information although the evidence has values"
+    return None
 
 
 def _edge(e: Edge) -> dict[str, Any]:
