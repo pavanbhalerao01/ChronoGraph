@@ -1,0 +1,17 @@
+# Install once:  cd backend && uv run pre-commit install   (hooks use the locked ruff/pytest from backend/uv.lock)
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (backend)
+        entry: uv run --directory backend python -m ruff check --force-exclude
+        language: system
+        types: [python]
+        files: ^backend/
+        pass_filenames: false
+      - id: pytest-offline
+        name: pytest (offline suite)
+        entry: uv run --directory backend python -m pytest -q -m "not neo4j"
+        language: system
+        files: ^backend/
+        pass_filenames: false

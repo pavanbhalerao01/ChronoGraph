@@ -47,6 +47,9 @@ comparison with two baselines (Graphiti-style newest-wins, latest-document vecto
   generated `uvicorn.exe`/`pytest.exe` shims. If `uv sync` creates a blocked venv, create it with
   `python3.11 -m venv backend/.venv` first; uv then reuses it.)
 - `cd backend && uv run python -m app.eval.run_all --seeds 1 2 3 4 5`
+- Live mode: `cd backend && uv sync --extra live`, set `CHRONO_MODE=live` + keys in `.env`, start the backend, then
+  `uv run python -m app.live_demo`; Neo4j tests: `uv run python -m pytest -q -m neo4j`
+- `cd backend && uv run pre-commit install` (ruff + offline pytest hooks, `.pre-commit-config.yaml`)
 - `cd frontend && npm install && npm run dev` (http://localhost:5173)
 
 ## Coding conventions
