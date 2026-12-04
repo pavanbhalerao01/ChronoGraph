@@ -1,0 +1,19 @@
+# secrets
+.env
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# node
+node_modules/
+frontend/dist/
+# results (generated)
+results/*
+!results/.gitkeep
+# misc
+.DS_Store
+*.log
+*.tsbuildinfo

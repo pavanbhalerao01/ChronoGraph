@@ -1,0 +1,13 @@
+<html><head><link rel="stylesheet" href="base.css"><style>table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #eef1f4;text-align:right}td:first-child,th:first-child{text-align:left}th{color:#13294b}</style></head><body>
+<div class="top"><b>ChronoGraph &middot; Results Dashboard</b><span>Run: synthetic revision stream &middot; seed 7 &middot; 2263 claims &middot; 908 questions</span></div>
+<div class="tabs"><div class="tab">Live trace</div><div class="tab">Timeline graph</div><div class="tab">Compare</div><div class="tab on">Results</div><div class="tab">Sources</div></div>
+<div class="wrap" style="grid-template-columns:repeat(4,1fr)">
+<div class="card"><div style="color:#777">Overall accuracy</div><div class="big">95.3%</div><div style="color:#777">vs 70.9% newest-wins</div></div>
+<div class="card"><div style="color:#777">Multi-hop accuracy</div><div class="big">95.5%</div><div style="color:#777">vs 0.0% single global filter</div></div>
+<div class="card"><div style="color:#777">True CEO kept under attack</div><div class="big">95.7%</div><div style="color:#777">23 attacked companies</div></div>
+<div class="card"><div style="color:#777">Conflict LLM calls</div><div class="big">77</div><div style="color:#777">vs 1449 newest-wins (simulated)</div></div>
+</div>
+<div class="wrap" style="grid-template-columns:1.2fr 1fr;padding-top:0">
+<div class="card"><h3>Accuracy by question type</h3><table><tr><th>Question type</th><th>NewestWins</th><th>FlatLatest</th><th>ChronoGraph</th></tr><tr><td>Current CEO</td><td>61.7%</td><td>63.3%</td><td>98.3%</td></tr><tr><td>As-of CEO</td><td>93.5%</td><td>94.2%</td><td>96.8%</td></tr><tr><td>Multi-hop (2 hops)</td><td>0.0%</td><td>0.0%</td><td>95.5%</td></tr><tr><td>Board (multi-valued)</td><td>0.0%</td><td>0.0%</td><td>75.0%</td></tr><tr><td>HQ (refined)</td><td>96.7%</td><td>96.7%</td><td>96.7%</td></tr><tr><td>Revenue (corrected)</td><td>96.4%</td><td>96.4%</td><td>96.9%</td></tr><tr><td>Overall</td><td>70.9%</td><td>71.1%</td><td>95.3%</td></tr></table></div>
+<div class="card"><h3>Ablation (overall accuracy)</h3><table><tr><th>Variant</th><th>Accuracy</th><th>LLM calls</th></tr><tr><td>full</td><td>95.3%</td><td>77</td></tr><tr><td>-F1</td><td>52.0%</td><td>526</td></tr><tr><td>-F2</td><td>86.7%</td><td>77</td></tr><tr><td>-F3</td><td>64.3%</td><td>5</td></tr><tr><td>-F4</td><td>79.1%</td><td>77</td></tr></table>
+<h3 style="margin-top:14px">F5 summary refreshes (12 batches)</h3><div>Full rebuild: <b>720</b> &nbsp; Dirty-only: <b>119</b></div></div></div></body></html>

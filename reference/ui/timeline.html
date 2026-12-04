@@ -1,0 +1,41 @@
+<html><head><link rel="stylesheet" href="base.css"></head><body>
+<div class="top"><b>ChronoGraph &middot; Timeline Graph</b><span>Entity: Acme &middot; as-of date controls every edge shown</span></div>
+<div class="tabs"><div class="tab">Live trace</div><div class="tab on">Timeline graph</div><div class="tab">Compare</div><div class="tab">Results</div><div class="tab">Sources</div></div>
+<div class="wrap" style="grid-template-columns:1fr 320px">
+<div class="card"><h3>As-of: 15 Jun 2025 &nbsp;<span class="pill k">drag to travel in time</span></h3>
+<div style="position:relative;height:30px;margin:6px 10px 16px"><div style="position:absolute;top:13px;left:0;right:0;height:4px;background:#dde3ea;border-radius:2px"></div><div style="position:absolute;top:13px;left:0;width:82%;height:4px;background:#2f6db3;border-radius:2px"></div><div style="position:absolute;top:5px;left:81%;width:20px;height:20px;border-radius:10px;background:#13294b"></div>
+<div style="position:absolute;top:26px;left:0;color:#777;font-size:11px">2016</div><div style="position:absolute;top:26px;right:0;color:#777;font-size:11px">Nov 2026</div></div>
+<svg width="980" height="470" font-family="DejaVu Sans" font-size="12">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>
+<g stroke-width="2.2" fill="none">
+<line x1="490" y1="235" x2="250" y2="90" stroke="#1e6b31" marker-end="url(#a)"/><line x1="490" y1="235" x2="760" y2="90" stroke="#1e6b31" marker-end="url(#a)"/>
+<line x1="490" y1="235" x2="830" y2="260" stroke="#1e6b31" marker-end="url(#a)"/><line x1="490" y1="235" x2="760" y2="410" stroke="#7a5a00" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<line x1="490" y1="235" x2="190" y2="300" stroke="#1e6b31" marker-end="url(#a)"/><line x1="490" y1="235" x2="330" y2="420" stroke="#999" stroke-dasharray="3 4" marker-end="url(#a)"/>
+<line x1="250" y1="90" x2="90" y2="170" stroke="#999" stroke-dasharray="3 4" marker-end="url(#a)"/></g>
+<circle cx="490" cy="235" r="40" fill="#13294b"/><text x="490" y="240" fill="#fff" text-anchor="middle" font-weight="bold">Acme</text>
+<circle cx="250" cy="90" r="30" fill="#2f6db3"/><text x="250" y="94" fill="#fff" text-anchor="middle">Rahul M.</text>
+<circle cx="760" cy="90" r="30" fill="#2f6db3"/><text x="760" y="94" fill="#fff" text-anchor="middle">Anita Rao</text>
+<circle cx="830" cy="260" r="38" fill="#2f6db3"/><text x="830" y="264" fill="#fff" text-anchor="middle">Kiran Shah</text>
+<circle cx="760" cy="410" r="30" fill="#c9a227"/><text x="760" y="414" fill="#fff" text-anchor="middle">Rs 12 Cr</text>
+<circle cx="190" cy="300" r="34" fill="#2f6db3"/><text x="190" y="298" fill="#fff" text-anchor="middle" font-size="11">Hinjewadi,</text><text x="190" y="312" fill="#fff" text-anchor="middle" font-size="11">Pune</text>
+<circle cx="330" cy="420" r="28" fill="#bbb"/><text x="330" y="424" fill="#fff" text-anchor="middle">Pune</text>
+<circle cx="90" cy="170" r="30" fill="#bbb"/><text x="90" y="166" fill="#fff" text-anchor="middle" font-size="11">Zenith</text><text x="90" y="180" fill="#fff" text-anchor="middle" font-size="11">Labs</text>
+<g fill="#444" font-size="11"><text x="330" y="150">CEO_OF since 2023-01-10</text><text x="610" y="150">BOARD_MEMBER</text><text x="650" y="238">BOARD_MEMBER (2025-06)</text>
+<text x="600" y="340">REVENUE 2024 (corrects Rs 10 Cr)</text><text x="285" y="258">HQ_IN (refined)</text><text x="380" y="345">REFINED_BY</text><text x="95" y="120">EMPLOYED_BY until 2023</text></g>
+</svg>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><span class="pill g">SUPPORTED</span><span class="pill y">CORRECTION applied</span><span class="pill k">SUPERSEDED / REFINED (history)</span><span class="pill r">REJECTED (hidden)</span><span class="pill b">CONTESTED (none at this date)</span></div></div>
+<div><div class="card"><h3>Selected edge</h3><div class="mono">(Acme)-[REVENUE {period: 2024}]->(Rs 12 Cr)
+state       : SUPPORTED
+change_type : CORRECTION
+valid_at    : 2024-01-01
+created_at  : 2025-09-01
+corrects    : Rs 10 Cr (RETRACTED)
+sources     : official_1 (self-restatement)
+belief      : 1.00</div></div>
+<div class="card" style="margin-top:14px"><h3>History of CEO_OF</h3>
+<div class="row"><span>2016-2019 &middot; P. Kulkarni</span><span class="pill k">SUPERSEDED</span></div>
+<div class="row"><span>2019-2023 &middot; S. Iyer</span><span class="pill k">SUPERSEDED</span></div>
+<div class="row"><span>2023-now &middot; Rahul Mehta</span><span class="pill g">0.85</span></div>
+<div class="row" style="border:none"><span>2026 &middot; Vikram Das (forum)</span><span class="pill r">0.15 rejected</span></div></div>
+<div class="card" style="margin-top:14px"><h3>What did the system believe on&hellip;</h3><div>Transaction-time view: <b>01 Sep 2025</b><br><span style="color:#777">REVENUE 2024 = Rs 10 Cr (before the erratum was ingested)</span></div></div>
+</div></div></body></html>

@@ -1,0 +1,40 @@
+<html><head><link rel="stylesheet" href="base.css"></head><body>
+<div class="top"><b>ChronoGraph &middot; Live Engine</b><span>Workspace: Acme demo &middot; 5 sources &middot; 12 claims ingested &middot; Neo4j connected</span></div>
+<div class="tabs"><div class="tab on">Live trace</div><div class="tab">Timeline graph</div><div class="tab">Compare</div><div class="tab">Results</div><div class="tab">Sources</div></div>
+<div class="wrap" style="grid-template-columns:300px 1fr 330px">
+<div>
+<div class="card"><h3>Knowledge sources &middot; learned trust</h3>
+<div class="row"><span>Annual report (official_0)</span><span class="pill g">0.91</span></div>
+<div class="row"><span>Press release (official_1)</span><span class="pill g">0.90</span></div>
+<div class="row"><span>News site A (news_0)</span><span class="pill b">0.73</span></div>
+<div class="row"><span>News site B (news_1)</span><span class="pill b">0.73</span></div>
+<div class="row" style="border:none"><span>Forum post (forum_0)</span><span class="pill r">0.36</span></div>
+<div style="margin-top:10px"><span class="btn">+ Add source</span> &nbsp; <span class="btn" style="background:#a3261f">Inject false source</span></div></div>
+<div class="card" style="margin-top:14px"><h3>Question batch (4)</h3>
+<div class="q on">Who is Acme's CEO now?</div><div class="q">What was Acme's 2024 revenue?</div><div class="q">Where did Acme's 2025 CEO work before joining?</div><div class="q">Who sits on Acme's board?</div>
+<span class="btn">&#9654; Run batch</span></div>
+</div>
+<div class="card"><h3>Live trace &middot; "Who is Acme's CEO now?" &nbsp;<span class="pill k">7 trace events</span></h3>
+<div class="step"><span class="tag k">INGEST</span><div>Episode #12 from <b>forum_0</b>: "Vikram Das is the new CEO of Acme"<br><span style="color:#777">extracted (Acme, CEO_OF, Vikram Das), valid_from 2026-09-01, confidence 0.80</span></div><span class="meta">1 LLM call</span></div>
+<div class="step"><span class="tag b">F1</span><div>CEO_OF is <b>functional</b> (registry hit) &rarr; clashes with live fact "Rahul Mehta"</div><span class="meta">0 LLM calls</span></div>
+<div class="step"><span class="tag b">F3</span><div>No change cue; start date not later than Rahul's by policy margin; source trust 0.36 &lt; 0.6 &rarr; <b>DISPUTE</b></div><span class="meta">rule</span></div>
+<div class="step"><span class="tag b">F2</span><div>support(Rahul) = 0.855 + 0.630 + 0.630 = 2.115 &nbsp;|&nbsp; support(Vikram) = 0.320<br>belief Rahul <b>0.85</b> &rarr; SUPPORTED &nbsp;&middot;&nbsp; belief Vikram <b>0.15</b> &rarr; <span class="pill r">REJECTED</span>; forum_0 trust 0.40 &rarr; 0.36</div><span class="meta">rule</span></div>
+<div class="step"><span class="tag b">PLAN</span><div>time scope = <b>now</b> (2026-11-29) &middot; 1 hop: (Acme) &lt;-CEO_OF- (?person)</div><span class="meta">1 LLM call</span></div>
+<div class="step"><span class="tag b">F4</span><div><div class="mono">MATCH (p:Entity)-[f:RELATES_TO {name:'CEO_OF'}]-&gt;(a {name:'Acme'})
+WHERE f.valid_at &lt;= $t AND (f.invalid_at IS NULL OR f.invalid_at &gt; $t)
+  AND f.state IN ['SUPPORTED','CONTESTED','SUPERSEDED']
+RETURN p.name, f.valid_at, f.state, f.belief        // 1 row</div></div><span class="meta">Cypher</span></div>
+<div class="step" style="border:none"><span class="tag g">ANSWER</span><div><b>Rahul Mehta</b> has been CEO of Acme since 10 Jan 2023 (annual report, two news sites). A forum post naming Vikram Das was rejected as unsupported (belief 0.15).</div><span class="meta">1 LLM call</span></div>
+</div>
+<div>
+<div class="card"><h3>Same question, side by side</h3>
+<div class="row"><span>Graphiti-style (newest wins)</span><span class="pill r">Vikram Das &middot; wrong</span></div>
+<div class="row"><span>Vector RAG (latest doc)</span><span class="pill r">Vikram Das &middot; wrong</span></div>
+<div class="row" style="border:none"><span><b>ChronoGraph</b></span><span class="pill g">Rahul Mehta &middot; correct</span></div></div>
+<div class="card" style="margin-top:14px"><h3>Batch status</h3>
+<div class="row"><span>CEO now</span><span class="pill g">done</span></div>
+<div class="row"><span>2024 revenue</span><span class="pill g">Rs 12 Cr (corrected)</span></div>
+<div class="row"><span>Previous employer</span><span class="pill g">Zenith Labs</span></div>
+<div class="row" style="border:none"><span>Board</span><span class="pill g">2 members</span></div></div>
+<div class="card" style="margin-top:14px"><h3>Cost of this batch</h3><div class="big">6 / 7</div><div style="color:#777">conflict LLM calls: ChronoGraph / Graphiti-style</div></div>
+</div></div></body></html>
